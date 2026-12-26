@@ -34,7 +34,6 @@ bgImg.onload = () => {
     bgLuma.fill(isGrayBg ? 0 : lum, i, i + 1);
   }
 
-  // Вычисляем внешний контур силуэта Макса (граница с пустым фоном + резкие перепады)
   for (let y = 1; y < BG_ROWS - 1; y++) {
     for (let x = 1; x < BG_COLS - 1; x++) {
       const idx = y * BG_COLS + x;
@@ -46,7 +45,6 @@ bgImg.onload = () => {
       const u = bgLuma.at(idx - BG_COLS);
       const d = bgLuma.at(idx + BG_COLS);
 
-      // Если соседняя клетка пустая — это внешний край силуэта (голова, уши, куртка)
       const isOuter = (l < 0.05 || r < 0.05 || u < 0.05 || d < 0.05);
       const diff = Math.abs(c - l) + Math.abs(c - r) + Math.abs(c - u) + Math.abs(c - d);
       const edgeVal = isOuter ? 1.0 : (diff > 0.55 ? Math.min(0.85, diff * 0.85) : 0);
@@ -67,7 +65,7 @@ function drawAsciiBg(ctx, W, H, el, beat) {
   ctx.textBaseline = 'middle';
 
   const shift = Math.floor(el * 6);
-  const shakeX = kick > 0.2 ? (Math.sin(el * 65) * kick * 4.5) : 0;
+  const shakeX = kick > 0.25 ? (Math.sin(el * 65) * kick * 4.5) : 0;
   const shakeY = -kick * 6.5;
   const zoom = 1 + kick * 0.035;
 
@@ -77,7 +75,6 @@ function drawAsciiBg(ctx, W, H, el, beat) {
 
   const edgeList = Array.of();
 
-  // 1-й проход: внутренний портрет (чёткий, без мыла и блума)
   for (let y = 0; y < BG_ROWS; y++) {
     const ny = (y / BG_ROWS - 0.72) * 1.8;
     for (let x = 0; x < BG_COLS; x++) {
@@ -100,26 +97,29 @@ function drawAsciiBg(ctx, W, H, el, beat) {
         : 'rgba(220, 125, 50, ' + alpha.toFixed(3) + ')';
       ctx.fillText(ch, px, py);
 
-      const ed = bgEdge.at(idx);
-      if (ed > 0.2) {
-        edgeList.push({ ch: ch, px: px, py: py, ed: ed * roseMask });
+      // Блум собирается только в момент удара кика или 808-баса
+      if (kick > 0.08) {
+        const ed = bgEdge.at(idx);
+        if (ed > 0.2) {
+          edgeList.push({ ch: ch, px: px, py: py, ed: ed * roseMask });
+        }
       }
     }
   }
 
-  // 2-й проход: неоновый золотой блум строго по контуру силуэта Макса
-  if (edgeList.length) {
+  // Яркое неоновое свечение строго по контуру силуэта в момент бита
+  if (kick > 0.08 && edgeList.length) {
     ctx.save();
     ctx.shadowColor = 'rgba(255, 185, 55, 1)';
-    ctx.shadowBlur = 10 + kick * 18;
-    const edgeAlpha = Math.min(1, 0.45 + kick * 0.55);
+    ctx.shadowBlur = Math.round(kick * 22);
+    const edgeAlpha = Math.min(1, kick * 1.15);
 
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < edgeList.length; i++) {
         const g = edgeList.at(i);
         const a = Math.min(1, g.ed * edgeAlpha);
         if (a < 0.05) continue;
-        ctx.fillStyle = 'rgba(255, 225, 145, ' + a.toFixed(3) + ')';
+        ctx.fillStyle = 'rgba(255, 230, 155, ' + a.toFixed(3) + ')';
         ctx.fillText(g.ch, g.px, g.py);
       }
     }

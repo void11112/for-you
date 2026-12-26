@@ -1,212 +1,130 @@
-const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const B_TXT = 'для•тебя•', L_TXT = 'я•люблю•тебя•';
-const COLS = 52, ROWS = 86;
-const lRows = new Set(Array.of(60, 61, 67, 68, 74, 75));
-let W = 440, H = 956, dpr = 2;
+const bgImg = new Image();
+bgImg.src = 'bg.jpg';
 
-function getMsg(idx) {
-  if (idx === 0) return 'Арина, эта бабочка летит только к тебе 🧡';
-  if (idx === 1) return 'Ты делаешь каждый мой день светлее и теплее ✨';
-  return 'Безумно сильно люблю тебя, с любовью Максим 🧡';
-}
+const bgCanvas = document.createElement('canvas');
+const bgCtx = bgCanvas.getContext('2d', { willReadFrequently: true });
+const BG_COLS = 64, BG_ROWS = 104;
+bgCanvas.width = BG_COLS;
+bgCanvas.height = BG_ROWS;
 
-function resize() {
-  W = Math.min(window.innerWidth || 440, 440);
-  H = window.innerHeight || 956;
-  dpr = Math.min(window.devicePixelRatio || 1, 3);
-  cv.width = Math.round(W * dpr);
-  cv.height = Math.round(H * dpr);
-}
-window.addEventListener('resize', resize);
-resize();
+let bgReady = false;
+let bgLuma = new Float32Array(BG_COLS * BG_ROWS);
+let bgEdge = new Float32Array(BG_COLS * BG_ROWS);
+const BIN_CHARS = '011701•01';
 
-const mix = (a, b, t) => a + (b - a) * t;
-const sm = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+bgImg.onload = () => {
+  if (!bgImg.naturalWidth) return;
+  const sc = Math.max(BG_COLS / bgImg.naturalWidth, (BG_ROWS * 0.74) / bgImg.naturalHeight);
+  const iw = bgImg.naturalWidth * sc;
+  const ih = bgImg.naturalHeight * sc;
+  bgCtx.fillStyle = '#000';
+  bgCtx.fillRect(0, 0, BG_COLS, BG_ROWS);
+  bgCtx.drawImage(bgImg, (BG_COLS - iw) * 0.5, 2, iw, ih);
 
-const fx = Array.of(), rings = Array.of();
-let mIdx = -1, tChars = 0, lType = 0, lastMv = 0;
+  const imgData = bgCtx.getImageData(0, 0, BG_COLS, BG_ROWS).data;
+  for (let i = 0; i < BG_COLS * BG_ROWS; i++) {
+    const p = i * 4;
+    const r = imgData.at(p);
+    const g = imgData.at(p + 1);
+    const b = imgData.at(p + 2);
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 
-function spawn(x, y, n, isDust) {
-  for (let i = 0; i < n; i++) {
-    const a = Math.random() * 6.283, sp = isDust ? (0.5 + Math.random() * 1.8) : (1.8 + Math.random() * 5);
-    fx.push({
-      x: x, y: y,
-      vx: Math.cos(a) * sp,
-      vy: isDust ? (0.4 + Math.random() * 1.2) : (Math.sin(a) * sp - 1.1),
-      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.16,
-      sz: isDust ? (2.0 + Math.random() * 2.0) : (5 + Math.random() * 5),
-      lf: 1, dc: isDust ? 0.016 : 0.011,
-      lt: Math.random() > 0.45,
-      ht: !isDust && Math.random() > 0.72,
-      dust: isDust
-    });
-  }
-}
-
-cv.addEventListener('pointerdown', e => {
-  const r = cv.getBoundingClientRect(), tx = e.clientX - r.left, ty = e.clientY - r.top;
-  initAudio();
-  buzz('heavy'); tapGlow = 1; spawn(tx, ty, 28, false); rings.push({ x: tx, y: ty, t: 0 });
-  mIdx = (mIdx + 1) % 3;
-  tChars = 0;
-  lType = 0;
-});
-
-cv.addEventListener('pointermove', e => {
-  if (e.buttons === 0 && e.pointerType === 'mouse') return;
-  const now = performance.now(); if (now - lastMv < 45) return; lastMv = now;
-  const r = cv.getBoundingClientRect(); buzz('light'); spawn(e.clientX - r.left, e.clientY - r.top, 3, false);
-});
-
-function wingPt(side, isUpper, u, v, flap, t) {
-  const r = u;
-  const ang = v * (isUpper ? 0.68 : 0.58) + (isUpper ? 0.42 : -0.52);
-  const shape = isUpper
-    ? (1.08 * Math.pow(Math.sin(Math.min(1, u * 1.05) * 1.57), 0.75) * (1 - 0.18 * v))
-    : (0.76 * Math.pow(Math.sin(Math.min(1, u * 1.1) * 1.57), 0.8) * (1 + 0.15 * v));
-
-  const lx = r * Math.cos(ang) * shape;
-  const ly = -r * Math.sin(ang) * shape;
-  const arch = Math.sin(u * 3.14159) * 0.09;
-
-  const wingAngle = flap * (isUpper ? 1.0 : 0.82) + Math.sin(t * 2.2) * 0.06;
-  const wx = side * lx * Math.cos(wingAngle);
-  const wz = lx * Math.sin(wingAngle) + arch;
-  const wy = ly;
-
-  const yaw = Math.sin(t * 0.9) * 0.28;
-  const pitch = 0.48;
-  const x1 = wx * Math.cos(yaw) + wz * Math.sin(yaw);
-  const z1 = -wx * Math.sin(yaw) + wz * Math.cos(yaw);
-  const y2 = wy * Math.cos(pitch) - z1 * Math.sin(pitch);
-  const z2 = wy * Math.sin(pitch) + z1 * Math.cos(pitch);
-  return { x: x1, y: y2, z: z2 };
-}
-
-const wings = Array.of(
-  { side: -1, up: true },
-  { side: 1, up: true },
-  { side: -1, up: false },
-  { side: 1, up: false }
-);
-let t0 = null, lastDust = 0;
-
-function render(ts) {
-  if (!t0) t0 = ts;
-  const el = (ts - t0) / 1000;
-  updateBeat(ts);
-
-  const flap = Math.min(1.12, 0.36 + 0.36 * Math.sin(el * 3.4) + tapGlow * 0.32);
-
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#070504'; ctx.fillRect(0, 0, W, H);
-  if (typeof drawAsciiBg === 'function') drawAsciiBg(ctx, W, H, el, beatPulse);
-
-  ctx.font = 'bold ' + Math.max(8, Math.min((W / COLS) * 1.48, (H / ROWS) * 0.88)) + 'px monospace';
-  ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-
-  const cW = W / COLS, cH = H / ROWS;
-  const hoverY = Math.sin(el * 2.2) * 1.1;
-  const sX = COLS * (0.29 + tapGlow * 0.015), sY = ROWS * (0.18 + tapGlow * 0.01);
-  const cx = COLS * 0.5, cy = ROWS * 0.77 + hoverY;
-
-  if (ts - lastDust > 220) {
-    lastDust = ts;
-    spawn(cx * cW + (Math.random() - 0.5) * 65, cy * cH, 2, true);
+    const sat = Math.max(r, g, b) - Math.min(r, g, b);
+    const isGrayBg = (sat < 14 && lum > 0.36 && lum < 0.56);
+    bgLuma.fill(isGrayBg ? 0 : lum, i, i + 1);
   }
 
-  const list = Array.of();
-  for (let w = 0; w < wings.length; w++) {
-    const wg = wings.at(w);
-    const cp = wingPt(wg.side, wg.up, 0.55, 0, flap, el);
-    list.push({ side: wg.side, up: wg.up, zr: cp.z });
+  for (let y = 1; y < BG_ROWS - 1; y++) {
+    for (let x = 1; x < BG_COLS - 1; x++) {
+      const idx = y * BG_COLS + x;
+      const c = bgLuma.at(idx);
+      if (c < 0.05) continue;
+
+      const l = bgLuma.at(idx - 1);
+      const r = bgLuma.at(idx + 1);
+      const u = bgLuma.at(idx - BG_COLS);
+      const d = bgLuma.at(idx + BG_COLS);
+
+      const isOuter = (l < 0.05 || r < 0.05 || u < 0.05 || d < 0.05);
+      const diff = Math.abs(c - l) + Math.abs(c - r) + Math.abs(c - u) + Math.abs(c - d);
+      const edgeVal = isOuter ? 1.0 : (diff > 0.55 ? Math.min(0.85, diff * 0.85) : 0);
+      bgEdge.fill(edgeVal, idx, idx + 1);
+    }
   }
-  list.sort((a, b) => a.zr - b.zr);
+  bgReady = true;
+};
 
-  const tot = COLS * ROWS, lG = new Float32Array(tot).fill(-1), rG = new Float32Array(tot), mk = new Uint8Array(tot);
+function drawAsciiBg(ctx, W, H, el, beat) {
+  if (!bgReady) return;
+  const cW = W / BG_COLS, cH = H / BG_ROWS;
+  const kick = beat || 0;
 
-  for (let w = 0; w < list.length; w++) {
-    const wg = list.at(w);
-    mk.fill(0);
-    for (let iu = 0; iu <= 85; iu++) {
-      const u = iu / 85;
-      for (let iv = -36; iv <= 36; iv++) {
-        const v = iv / 36;
-        const ell = Math.pow(u, 1.5) * 0.85 + v * v * 0.95;
-        if (ell > 1) continue;
-        const pt = wingPt(wg.side, wg.up, u, v, flap, el);
-        const sx = Math.round(cx + pt.x * sX);
-        const sy = Math.round(cy + pt.y * sY);
-        if (sx < 0 || sx >= COLS || sy < 0 || sy >= ROWS) continue;
-        const idx = sy * COLS + sx;
-        if (mk.at(idx)) continue;
-        mk.fill(1, idx, idx + 1);
+  ctx.save();
+  ctx.font = Math.max(8, Math.min(cW * 1.32, cH * 0.88)) + 'px monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
 
-        const rim = sm(0.72, 0.96, ell) * sm(0.12, 0.35, u);
-        const vein = Math.pow(Math.abs(Math.sin(v * 9.5 + u * 2.5)), 8) * 0.25 * sm(0.2, 0.85, u);
-        const spot = (Math.hypot(u - 0.68, v - 0.1) < 0.14) ? 0.35 : 0;
-        const l = 0.18 + u * 0.45 + vein + spot + rim * (0.85 + tapGlow * 0.25);
+  const shift = Math.floor(el * 6);
+  const shakeX = kick > 0.25 ? (Math.sin(el * 65) * kick * 4.5) : 0;
+  const shakeY = -kick * 6.5;
+  const zoom = 1 + kick * 0.035;
 
-        lG.fill(Math.max(0.05, Math.min(1, l)), idx, idx + 1);
-        rG.fill(Math.max(rim, spot * 0.8), idx, idx + 1);
+  ctx.translate(W * 0.5 + shakeX, H * 0.35 + shakeY);
+  ctx.scale(zoom, zoom);
+  ctx.translate(-W * 0.5, -H * 0.35);
+
+  const edgeList = Array.of();
+
+  for (let y = 0; y < BG_ROWS; y++) {
+    const ny = (y / BG_ROWS - 0.72) * 1.8;
+    for (let x = 0; x < BG_COLS; x++) {
+      const idx = y * BG_COLS + x;
+      const lum = bgLuma.at(idx);
+      if (lum < 0.05) continue;
+
+      const nx = (x / BG_COLS - 0.5) * 1.8;
+      const roseMask = Math.min(1, 0.20 + Math.pow(Math.hypot(nx, ny), 1.5) * 0.92);
+      const contrast = lum < 0.25 ? (lum * 1.5) : Math.pow(lum, 1.15);
+      const alpha = Math.min(0.75, contrast * 0.52 * roseMask);
+      if (alpha < 0.03) continue;
+
+      const ch = BIN_CHARS.charAt((x * 7 + y * 13 + shift) % BIN_CHARS.length);
+      const px = (x + 0.5) * cW;
+      const py = (y + 0.5) * cH;
+
+      ctx.fillStyle = ((x + y) % 3 !== 0)
+        ? 'rgba(245, 190, 105, ' + alpha.toFixed(3) + ')'
+        : 'rgba(220, 125, 50, ' + alpha.toFixed(3) + ')';
+      ctx.fillText(ch, px, py);
+
+      // Блум собирается только в момент удара кика или 808-баса
+      if (kick > 0.08) {
+        const ed = bgEdge.at(idx);
+        if (ed > 0.2) {
+          edgeList.push({ ch: ch, px: px, py: py, ed: ed * roseMask });
+        }
       }
     }
   }
 
-  for (let by = -4; by <= 5; by++) {
-    const sx = Math.round(cx), sy = Math.round(cy + by * 0.7);
-    if (sx >= 0 && sx < COLS && sy >= 0 && sy < ROWS) {
-      const idx = sy * COLS + sx;
-      lG.fill(1.0, idx, idx + 1);
-      rG.fill(0.95, idx, idx + 1);
-    }
-  }
+  // Яркое неоновое свечение строго по контуру силуэта в момент бита
+  if (kick > 0.08 && edgeList.length) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(255, 185, 55, 1)';
+    ctx.shadowBlur = Math.round(kick * 22);
+    const edgeAlpha = Math.min(1, kick * 1.15);
 
-  const gl = Array.of();
-  for (let y = 0; y < ROWS; y++) {
-    const il = lRows.has(y), ph = il ? L_TXT : B_TXT, off = (y * 3) % ph.length;
-    for (let x = 0; x < COLS; x++) {
-      const idx = y * COLS + x; let l = lG.at(idx); if (l < 0) continue; if (il && l > 0.15) l = Math.min(1, l + 0.14);
-      const ch = ph.charAt((x + off) % ph.length), px = (x + 0.5) * cW, py = (y + 0.5) * cH;
-      const rC = Math.floor(mix(95, 255, Math.pow(l, 0.72)));
-      const gC = Math.floor(mix(42, 215, Math.pow(l, 1.15)));
-      const bC = Math.floor(mix(12, 125, Math.pow(l, 2.0)));
-      ctx.fillStyle = 'rgb(' + rC + ',' + gC + ',' + bC + ')';
-      ctx.fillText(ch, px, py); if (rG.at(idx) > 0.22) gl.push({ ch: ch, px: px, py: py, rim: rG.at(idx) });
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < edgeList.length; i++) {
+        const g = edgeList.at(i);
+        const a = Math.min(1, g.ed * edgeAlpha);
+        if (a < 0.05) continue;
+        ctx.fillStyle = 'rgba(255, 230, 155, ' + a.toFixed(3) + ')';
+        ctx.fillText(g.ch, g.px, g.py);
+      }
     }
-  }
-  if (gl.length) {
-    ctx.save(); ctx.shadowColor = 'rgba(255, 175, 55, 1)'; ctx.shadowBlur = 12 + tapGlow * 8;
-    for (let p = 0; p < 2; p++) for (let i = 0; i < gl.length; i++) { const g = gl.at(i); ctx.fillStyle = 'rgb(255,' + Math.floor(mix(205, 248, g.rim)) + ',' + Math.floor(mix(125, 215, g.rim)) + ')'; ctx.fillText(g.ch, g.px, g.py); }
     ctx.restore();
   }
 
-  for (let i = rings.length - 1; i >= 0; i--) {
-    const rn = rings.at(i); rn.t += 0.03; if (rn.t >= 1) { rings.splice(i, 1); continue; }
-    ctx.save(); ctx.beginPath(); ctx.arc(rn.x, rn.y, rn.t * 85, 0, 6.283); ctx.strokeStyle = 'rgba(255, 200, 105, ' + ((1 - rn.t) * 0.85) + ')'; ctx.shadowColor = 'rgba(255, 145, 45, 1)'; ctx.shadowBlur = 11; ctx.lineWidth = 2 * (1 - rn.t); ctx.stroke(); ctx.restore();
-  }
-
-  for (let i = fx.length - 1; i >= 0; i--) {
-    const fp = fx.at(i); fp.x += fp.vx; fp.y += fp.vy; fp.vx *= 0.95; fp.vy = fp.vy * 0.95 + (fp.dust ? 0.02 : 0.05); fp.r += fp.vr; fp.lf -= fp.dc;
-    if (fp.lf <= 0) { fx.splice(i, 1); continue; }
-    ctx.save(); ctx.translate(fp.x, fp.y); ctx.rotate(fp.r); ctx.globalAlpha = fp.lf; ctx.shadowColor = fp.lt ? 'rgba(255,195,85,0.95)' : 'rgba(245,130,45,0.95)'; ctx.shadowBlur = 8; ctx.fillStyle = fp.lt ? '#ffd88a' : '#ff9848';
-    if (fp.dust) { ctx.beginPath(); ctx.arc(0, 0, fp.sz * 0.6, 0, 6.283); ctx.fill(); }
-    else if (fp.ht) { ctx.font = Math.round(fp.sz * 2) + 'px monospace'; ctx.fillText('🧡', 0, 0); }
-    else { ctx.font = Math.round(fp.sz * 2.1) + 'px monospace'; ctx.fillText('🦋', 0, 0); }
-    ctx.restore();
-  }
-
-  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  if (mIdx >= 0) {
-    const ft = getMsg(mIdx); if (tChars < ft.length && ts - lType > 40) { tChars++; lType = ts; }
-    ctx.font = 'bold 14px monospace'; ctx.shadowColor = 'rgba(255,175,65,0.95)'; ctx.shadowBlur = 10; ctx.fillStyle = '#fff3db';
-    ctx.fillText(ft.slice(0, tChars) + (Math.floor(el * 2.5) % 2 === 0 ? '▍' : ''), W * 0.5, H - 38);
-  } else {
-    ctx.font = '12px monospace'; ctx.fillStyle = 'rgba(255,215,150,' + (0.45 + 0.25 * Math.sin(el * 2.5)) + ')';
-    ctx.fillText('нажми в любое место ✨', W * 0.5, H - 34);
-  }
   ctx.restore();
-
-  if (typeof drawRain === 'function') drawRain(ctx, W, H, 0);
-  requestAnimationFrame(render);
 }
-requestAnimationFrame(render);
