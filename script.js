@@ -75,7 +75,7 @@ function render(ts) {
   ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
 
   const cW = W / COLS, cH = H / ROWS, ct = Math.cos(0.38 - beatPulse * 0.05), st = Math.sin(0.38 - beatPulse * 0.05);
-  const sX = COLS * (0.47 + beatPulse * 0.025), sY = ROWS * (0.31 + beatPulse * 0.015), cx = COLS * 0.5, cy = ROWS * 0.48;
+  const sX = COLS * (0.33 + beatPulse * 0.02), sY = ROWS * (0.22 + beatPulse * 0.012), cx = COLS * 0.5, cy = ROWS * 0.69;
   const list = Array.of();
   for (let l = 0; l < layers.length; l++) {
     const lr = layers.at(l);
