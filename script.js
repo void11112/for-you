@@ -7,8 +7,7 @@ const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); if (tg.disableVerticalSwipes) tg.disableVerticalSwipes(); }
 
 const bgMusic = new Audio("music.mp3");
-bgMusic.loop = true;
-bgMusic.volume = 0.75;
+bgMusic.loop = true; bgMusic.volume = 0.75;
 let musicStarted = false, heartbeatActive = false;
 
 const cv = document.getElementById("c"), ctx = cv.getContext("2d");
@@ -17,14 +16,11 @@ const lRows = new Set([22, 23, 33, 34, 53, 54, 64, 65]);
 let W, H, dpr;
 
 function sz() {
-  W = Math.min(window.innerWidth || 440, 440);
-  H = window.innerHeight || 956;
+  W = Math.min(window.innerWidth || 440, 440); H = window.innerHeight || 956;
   dpr = Math.min(window.devicePixelRatio || 1, 3);
-  cv.width = Math.round(W * dpr);
-  cv.height = Math.round(H * dpr);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
 }
-window.addEventListener("resize", sz);
-sz();
+window.addEventListener("resize", sz); sz();
 
 const mix = (a, b, t) => a + (b - a) * t;
 const sm = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
@@ -60,8 +56,7 @@ function startHeartbeat() {
       setTimeout(() => { buzz("medium"); beatPulse = 0.75; }, 170);
     }
   };
-  beat();
-  setInterval(beat, 1050);
+  beat(); setInterval(beat, 1050);
 }
 
 function burstAt(x, y, count) {
@@ -179,3 +174,11 @@ function loop(ts) {
     ctx.font = "bold 14px monospace"; ctx.shadowColor = "rgba(35,155,255,.95)"; ctx.shadowBlur = 10; ctx.fillStyle = "#e0f4ff";
     ctx.fillText(ft.slice(0, tChars) + (Math.floor(el * 2.5) % 2 === 0 ? "▍" : ""), W * 0.5, H - 56);
   } else {
+Используйте код с осторожностью.
+ctx.font = "12px monospace"; ctx.fillStyle = rgba(165,220,255,${0.4 + 0.25 * Math.sin(el * 2.5)});
+ctx.fillText("нажми в любое место ✨", W * 0.5, H - 48);
+}
+ctx.restore();
+requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
