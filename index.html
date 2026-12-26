@@ -3,251 +3,176 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Для тебя</title>
+  <title>Максим ♥ Арина</title>
   <script src="https://telegram.org"></script>
 </head>
-<body style="margin:0; padding:0; width:100vw; height:100vh; background:#000; overflow:hidden; display:flex; justify-content:center; align-items:center;">
-<canvas id="c" style="display:block; width:100%; height:100%; max-width:440px; max-height:956px;"></canvas>
+<body style="margin:0;padding:0;width:100vw;height:100vh;background:#000;overflow:hidden;display:flex;justify-content:center;align-items:center;touch-action:none;">
+<canvas id="c" style="display:block;width:100%;height:100%;max-width:440px;max-height:956px;"></canvas>
 <script>
-  if (window.Telegram && window.Telegram.WebApp) {
-    Telegram.WebApp.ready();
-    Telegram.WebApp.expand();
-    if (Telegram.WebApp.disableVerticalSwipes) Telegram.WebApp.disableVerticalSwipes();
+const YOUR_NAME="МАКСИМ",HER_NAME="АРИНА";
+const tg=window.Telegram&&window.Telegram.WebApp;
+if(tg){tg.ready();tg.expand();if(tg.disableVerticalSwipes)tg.disableVerticalSwipes();}
+
+const canvas=document.getElementById("c"),ctx=canvas.getContext("2d");
+const fBuf=document.createElement("canvas"),fCtx=fBuf.getContext("2d");
+const COLS=48,ROWS=82,BASE="для•тебя•",LOVE="я•люблю•тебя•";
+const loveRows=new Set([19,20,30,31,51,52,62,63]);
+let W,H,dpr;
+
+function resize(){
+  W=Math.min(window.innerWidth||440,440);
+  H=window.innerHeight||956;
+  dpr=Math.min(window.devicePixelRatio||1,3);
+  canvas.width=fBuf.width=Math.round(W*dpr);
+  canvas.height=fBuf.height=Math.round(H*dpr);
+}
+window.addEventListener("resize",resize);resize();
+
+const mix=(a,b,t)=>a+(b-a)*t;
+const smooth=(e0,e1,x)=>{const t=Math.max(0,Math.min(1,(x-e0)/(e1-e0)));return t*t*(3-2*t);};
+
+function petal3D(rIdx,i,u,v,bloom,t){
+  const top=rIdx===1;
+  const phi=(2*Math.PI*i)/7+(top?0:Math.PI/7)+t*(top?0.08:-0.05)+Math.sin(t*1.5+rIdx*1.3+i*0.9)*0.022*bloom;
+  const a=mix(0.22+rIdx*0.04,top?0.68:1.15,bloom)-Math.sin(u*Math.PI)*0.16+Math.pow(u,2.1)*(0.2+0.12*bloom);
+  const len=(top?0.82:1.04)*mix(0.45,1,bloom);
+  const wid=(top?0.36:0.44)*Math.pow(Math.sin(u*Math.PI),0.72)*mix(0.45,1,bloom);
+  const boat=(1-v*v)*0.075*Math.sin(u*Math.PI);
+  const r=u*len,x0=r*Math.sin(a)+boat*Math.cos(a),z0=r*Math.cos(a)+(top?0.16:0)-boat*Math.sin(a),y0=v*wid;
+  const c=Math.cos(phi),s=Math.sin(phi);
+  return {x:x0*c-y0*s,y:x0*s+y0*c,z:z0};
+}
+
+function drawFlower(el){
+  const bloom=smooth(0,1,el<2.4?el/2.4:1)*(el<2.4?1:0.96+0.04*Math.sin((el-2.4)*1.8));
+  fCtx.setTransform(dpr,0,0,dpr,0,0);fCtx.fillStyle="#000";fCtx.fillRect(0,0,W,H);
+  const cW=W/COLS,cH=H/ROWS,fs=Math.max(9,Math.min(cW*1.56,cH*0.93));
+  fCtx.font=`bold ${fs}px monospace`;fCtx.textBaseline="middle";fCtx.textAlign="center";
+  const ct=Math.cos(0.56),st=Math.sin(0.56),sX=COLS*0.48,sY=ROWS*0.34,cx=COLS*0.5,cy=ROWS*0.5;
+  const petals=[];
+  for(let r=0;r<2;r++)for(let i=0;i<7;i++){const cp=petal3D(r,i,0.55,0,bloom,el);petals.push({r,i,zr:cp.y*st+cp.z*ct});}
+  petals.sort((a,b)=>a.zr-b.zr);
+
+  const tot=COLS*ROWS,lGrid=new Float32Array(tot).fill(-1),rGrid=new Float32Array(tot),mask=new Uint8Array(tot),cells=[];
+  for(let p=0;p<petals.length;p++){
+    const {r,i}=petals[p];mask.fill(0);cells.length=0;
+    for(let iu=0;iu<=85;iu++){
+      const u=iu/85;
+      for(let iv=-32;iv<=32;iv++){
+        const v=iv/32,pt=petal3D(r,i,u,v,bloom,el);
+        const sx=Math.round(cx+pt.x*sX),sy=Math.round(cy+(pt.y*ct-pt.z*st)*sY);
+        if(sx<0||sx>=COLS||sy<0||sy>=ROWS)continue;
+        const idx=sy*COLS+sx;if(mask[idx])continue;mask[idx]=1;
+        const rim=smooth(0.75,0.96,Math.max(Math.abs(v),Math.pow(u,2.7)))*smooth(0.14,0.36,u);
+        const l=0.06+Math.pow(smooth(0.1,0.9,u),1.45)*(1-0.28*Math.pow(Math.abs(v),1.55))*0.45+rim*0.54+(r===1?0.06:-0.04);
+        cells.push({sx,sy,idx,l,rim});
+      }
+    }
+    for(let c=0;c<cells.length;c++){
+      const {sx,sy}=cells[c];
+      for(let dy=-2;dy<=3;dy++)for(let dx=-2;dx<=2;dx++){
+        const nx=sx+dx,ny=sy+dy;if(nx<0||nx>=COLS||ny<0||ny>=ROWS)continue;
+        const ni=ny*COLS+nx;if(!mask[ni]&&lGrid[ni]>0){const d=Math.hypot(dx,dy);if(d<=2.8){const sh=smooth(0.5,2.8,d);lGrid[ni]*=(0.14+0.86*sh);rGrid[ni]*=sh;}}
+      }
+    }
+    for(let c=0;c<cells.length;c++){const cl=cells[c];lGrid[cl.idx]=Math.max(0.03,Math.min(0.8,cl.l));rGrid[cl.idx]=cl.rim;}
   }
-
-  const canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
-  const COLS = 52, ROWS = 86;
-  const BASE_TEXT = "для•тебя•", LOVE_TEXT = "я•люблю•тебя•";
-
-  let W, H, dpr;
-  function resize() {
-    W = Math.min(window.innerWidth || 440, 440);
-    H = window.innerHeight || 956;
-    dpr = Math.min(window.devicePixelRatio || 1, 3);
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
+  const gl=[];
+  for(let y=0;y<ROWS;y++){
+    const il=loveRows.has(y),ph=il?LOVE:BASE,off=(y*3)%ph.length;
+    for(let x=0;x<COLS;x++){
+      const idx=y*COLS+x;let l=lGrid[idx];if(l<0)continue;
+      if(il)l=Math.min(0.85,l+0.1);
+      const ch=ph[(x+off)%ph.length],px=(x+0.5)*cW,py=(y+0.5)*cH;
+      fCtx.fillStyle=`rgb(${Math.floor(mix(20,185,Math.pow(l,0.78)))},${Math.floor(mix(1,135,Math.pow(l,2.3)))},${Math.floor(mix(8,165,Math.pow(l,1.5)))})`;
+      fCtx.fillText(ch,px,py);
+      if(rGrid[idx]>0.35)gl.push({ch,px,py,rim:rGrid[idx]});
+    }
   }
-  window.addEventListener("resize", resize);
-  resize();
-
-  const mix = (a, b, t) => a + (b - a) * t;
-  const smoothstep = (e0, e1, x) => {
-    const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
-    return t * t * (3 - 2 * t);
-  };
-
-  function petal3D(ringIdx, i, k, u, v, bloom, time) {
-    const isTop = ringIdx === 1;
-    const wave = Math.sin(time * 1.5 + ringIdx * 1.3 + i * 0.9) * 0.022 * bloom;
-    const phi = (2 * Math.PI * i) / k + (isTop ? 0 : Math.PI / k) + time * (isTop ? 0.08 : -0.05) + wave;
-
-    const targetTilt = isTop ? 0.68 : 1.15;
-    const tilt = mix(0.22 + ringIdx * 0.04, targetTilt, bloom);
-
-    const cup = -Math.sin(u * Math.PI) * 0.16 + Math.pow(u, 2.1) * (0.20 + 0.12 * bloom);
-    const a = tilt + cup;
-
-    const len = (isTop ? 0.82 : 1.04) * mix(0.45, 1.0, bloom);
-    const wid = (isTop ? 0.36 : 0.44) * Math.pow(Math.sin(u * Math.PI), 0.72) * mix(0.45, 1.0, bloom);
-    const boat = (1 - v * v) * 0.075 * Math.sin(u * Math.PI);
-
-    const r = u * len;
-    const x0 = r * Math.sin(a) + boat * Math.cos(a);
-    const z0 = r * Math.cos(a) + (isTop ? 0.16 : 0.0) - boat * Math.sin(a);
-    const y0 = v * wid;
-
-    const c = Math.cos(phi), s = Math.sin(phi);
-    return [x0 * c - y0 * s, x0 * s + y0 * c, z0];
+  if(gl.length){
+    fCtx.save();fCtx.shadowColor="rgba(255,65,150,0.7)";fCtx.shadowBlur=5;
+    for(let i=0;i<gl.length;i++){const g=gl[i];fCtx.fillStyle=`rgb(210,${Math.floor(mix(120,180,g.rim))},${Math.floor(mix(150,200,g.rim))})`;fCtx.fillText(g.ch,g.px,g.py);}
+    fCtx.restore();
   }
+}
 
-  const loveRows = new Set([20, 21, 31, 32, 53, 54, 64, 65]);
-  let startTime = null;
+const COUNT=1300,pts=[];
+const anchors=[
+  {u:0.7,r:0.55,w:`${YOUR_NAME} ♥ ${HER_NAME}`},{u:5.55,r:0.55,w:`${YOUR_NAME} ♥ ${HER_NAME}`},
+  {u:1.2,r:0.72,w:HER_NAME},{u:5.05,r:0.72,w:HER_NAME},{u:1.75,r:0.5,w:"ЛЮБЛЮ ТЕБЯ"},
+  {u:4.5,r:0.5,w:"ЛЮБЛЮ ТЕБЯ"},{u:2.35,r:0.62,w:HER_NAME},{u:3.9,r:0.62,w:HER_NAME},
+  {u:3.14,r:0.48,w:`${YOUR_NAME} ♥ ${HER_NAME}`},{u:0,r:0.35,w:"НАВСЕГДА"},
+  {u:2.85,r:0.78,w:"ЛЮБЛЮ ТЕБЯ"},{u:3.45,r:0.78,w:"НАВСЕГДА"}
+];
+for(let i=0;i<anchors.length;i++){
+  const a=anchors[i],bx=16.5*Math.pow(Math.sin(a.u),3),by=-(13*Math.cos(a.u)-5*Math.cos(2*a.u)-2*Math.cos(3*a.u)-Math.cos(4*a.u));
+  pts.push({tx:bx*a.r,ty:by*a.r,tz:Math.sqrt(Math.max(0.1,1-a.r*a.r))*9+1.5,x:(Math.random()-0.5)*800,y:(Math.random()-0.5)*800,z:(Math.random()-0.5)*800,vx:0,vy:0,vz:0,sz:12,rim:0,txt:1,w:a.w});
+}
+for(let i=pts.length;i<COUNT;i++){
+  const rim=i<600?1:0,u=rim?((i-12)/588)*Math.PI*2:Math.random()*Math.PI*2;
+  const bx=16.5*Math.pow(Math.sin(u),3),by=-(13*Math.cos(u)-5*Math.cos(2*u)-2*Math.cos(3*u)-Math.cos(4*u));
+  const rf=rim?(0.985+Math.random()*0.015):Math.pow(Math.random(),0.55)*0.95;
+  const zt=Math.sqrt(Math.max(0,1-rf*rf))*8.5,hz=rim?(Math.random()-0.5)*1.2:(i%2?1:-1)*zt*(0.4+0.6*Math.random());
+  pts.push({tx:bx*rf,ty:by*rf,tz:hz,x:(Math.random()-0.5)*900,y:(Math.random()-0.5)*900,z:(Math.random()-0.5)*900,vx:0,vy:0,vz:0,sz:rim?1.9:1.3+Math.random()*1.4,rim,txt:0,w:""});
+}
 
-  function render(ts) {
-    if (!startTime) startTime = ts;
-    const elapsed = (ts - startTime) / 1000;
+let rY=0,rX=0.06,vY=0,vX=0,drag=false,lX=0,lY=0,dT=0,mT=0;
+canvas.addEventListener("pointerdown",e=>{drag=true;lX=e.clientX;lY=e.clientY;dT=performance.now();mT=180;});
+window.addEventListener("pointermove",e=>{if(!drag)return;vY=(e.clientX-lX)*0.008;vX=(e.clientY-lY)*0.008;rY+=vY;rX=Math.max(-0.7,Math.min(0.7,rX+vX));lX=e.clientX;lY=e.clientY;mT=180;});
+window.addEventListener("pointerup",()=>{if(!drag)return;drag=false;if(performance.now()-dT<220){if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred("medium");for(let i=0;i<COUNT;i++){const p=pts[i],f=15+Math.random()*25,ln=Math.hypot(p.tx,p.ty,p.tz)||1;p.vx+=(p.tx/ln)*f+(Math.random()-0.5)*10;p.vy+=(p.ty/ln)*f+(Math.random()-0.5)*10;p.vz+=(p.tz/ln)*f+(Math.random()-0.5)*10;}}});
 
-    const openRaw = elapsed < 2.4 ? elapsed / 2.4 : 1.0;
-    const bloom = smoothstep(0, 1, openRaw) * (elapsed < 2.4 ? 1.0 : 0.96 + 0.04 * Math.sin((elapsed - 2.4) * 1.8));
+let sT=null;const proj=new Array(COUNT);
+function render(ts){
+  if(!sT)sT=ts;const el=(ts-sT)/1000;
+  drawFlower(el);
+  ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(fBuf,0,0);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
 
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#000";
-    ctx.fillRect(0, 0, W, H);
+  const bc=(el*1.15)%1,pulse=1+(Math.exp(-Math.pow((bc-0.15)*14,2))+Math.exp(-Math.pow((bc-0.32)*16,2))*0.65)*0.1;
+  if(!drag){if(mT>0){mT--;rY+=vY;rX+=vX;vY*=0.93;vX*=0.93;}else{rY=mix(rY,Math.sin(el*0.9)*0.35,0.04);rX=mix(rX,0.06,0.04);}}
+  const cY=Math.cos(rY),sY=Math.sin(rY),cX=Math.cos(rX),sX=Math.sin(rX),sc=Math.min(W,H)*0.0225,cx=W*0.5,cy=H*0.48;
 
-    const charW = W / COLS, charH = H / ROWS;
-    const fontSize = Math.max(9, Math.min(charW * 1.56, charH * 0.93));
-    ctx.font = `bold ${fontSize}px monospace`;
-    ctx.textBaseline = "middle";
-    ctx.textAlign = "center";
-
-    const camTilt = 0.56;
-    const ct = Math.cos(camTilt), st = Math.sin(camTilt);
-    const scaleX = COLS * 0.47;
-    const scaleY = ROWS * 0.33;
-    const cx = COLS * 0.5;
-    const cy = ROWS * 0.50;
-
-    const rings = [
-      { count: 7, ringIdx: 0 },
-      { count: 7, ringIdx: 1 }
-    ];
-
-    const petals = [];
-    for (let r = 0; r < rings.length; r++) {
-      const { count, ringIdx } = rings[r];
-      for (let i = 0; i < count; i++) {
-        const cp = petal3D(ringIdx, i, count, 0.55, 0, bloom, elapsed);
-        petals.push({ ringIdx, count, i, zr: cp[1] * st + cp[2] * ct });
-      }
-    }
-    petals.sort((a, b) => a.zr - b.zr);
-
-    const total = COLS * ROWS;
-    const lightGrid = new Float32Array(total).fill(-1);
-    const rimGrid = new Float32Array(total).fill(0);
-    const curMask = new Uint8Array(total);
-    const curCells = [];
-
-    for (let p = 0; p < petals.length; p++) {
-      const { ringIdx, count, i } = petals[p];
-      curMask.fill(0);
-      curCells.length = 0;
-
-      for (let iu = 0; iu <= 115; iu++) {
-        const u = iu / 115;
-        for (let iv = -45; iv <= 45; iv++) {
-          const v = iv / 45;
-          const pt = petal3D(ringIdx, i, count, u, v, bloom, elapsed);
-          const yr = pt[1] * ct - pt[2] * st;
-
-          const sx = Math.round(cx + pt[0] * scaleX);
-          const sy = Math.round(cy + yr * scaleY);
-          if (sx < 0 || sx >= COLS || sy < 0 || sy >= ROWS) continue;
-
-          const idx = sy * COLS + sx;
-          if (curMask[idx]) continue;
-          curMask[idx] = 1;
-
-          const sideDist = Math.abs(v);
-          const tipDist = Math.pow(u, 2.7);
-          const edgeDist = Math.max(sideDist, tipDist);
-          const rim = smoothstep(0.75, 0.96, edgeDist) * smoothstep(0.14, 0.36, u);
-
-          const baseGrad = Math.pow(smoothstep(0.10, 0.90, u), 1.45);
-          const centerCrease = 1.0 - 0.28 * Math.pow(Math.abs(v), 1.55);
-          let light = 0.08 + baseGrad * centerCrease * 0.58 + rim * 0.72 + (ringIdx === 1 ? 0.08 : -0.04);
-
-          curCells.push({ sx, sy, idx, light, rim });
-        }
-      }
-
-      for (let c = 0; c < curCells.length; c++) {
-        const { sx, sy } = curCells[c];
-        for (let dy = -2; dy <= 3; dy++) {
-          for (let dx = -2; dx <= 2; dx++) {
-            const nx = sx + dx;
-            const ny = sy + dy;
-            if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
-            const nIdx = ny * COLS + nx;
-            if (!curMask[nIdx] && lightGrid[nIdx] > 0) {
-              const dist = Math.hypot(dx, dy);
-              if (dist <= 2.8) {
-                const shadow = smoothstep(0.5, 2.8, dist);
-                lightGrid[nIdx] *= (0.14 + 0.86 * shadow);
-                rimGrid[nIdx] *= shadow;
-              }
-            }
-          }
-        }
-      }
-
-      for (let c = 0; c < curCells.length; c++) {
-        const cell = curCells[c];
-        lightGrid[cell.idx] = Math.max(0.04, Math.min(1.0, cell.light));
-        rimGrid[cell.idx] = cell.rim;
-      }
-    }
-
-    const pulse = 0.88 + 0.12 * Math.sin(elapsed * 2.4);
-    const coreRadius = 5.4 * bloom * pulse;
-    const coreY = cy - 1.1;
-
-    for (let y = 0; y < ROWS; y++) {
-      for (let x = 0; x < COLS; x++) {
-        const dx = x - cx;
-        const dy = (y - coreY) / 0.72;
-        const dist = Math.hypot(dx, dy);
-        if (dist <= coreRadius) {
-          const idx = y * COLS + x;
-          const glowBoost = Math.pow(1.0 - dist / Math.max(0.1, coreRadius), 1.8);
-          if (lightGrid[idx] < 0) lightGrid[idx] = 0.05;
-          lightGrid[idx] = Math.min(1.0, lightGrid[idx] + glowBoost * 0.85);
-          rimGrid[idx] = Math.max(rimGrid[idx], glowBoost * 0.92);
-        }
-      }
-    }
-
-    const glowChars = [];
-
-    for (let y = 0; y < ROWS; y++) {
-      const isLoveRow = loveRows.has(y);
-      const phrase = isLoveRow ? LOVE_TEXT : BASE_TEXT;
-      const rowOffset = (y * 3) % phrase.length;
-
-      for (let x = 0; x < COLS; x++) {
-        const idx = y * COLS + x;
-        let light = lightGrid[idx];
-        if (light < 0) continue;
-
-        const rim = rimGrid[idx];
-        const ch = phrase[(x + rowOffset) % phrase.length];
-        if (isLoveRow) light = Math.min(1.0, light + 0.14);
-
-        const px = (x + 0.5) * charW;
-        const py = (y + 0.5) * charH;
-
-        const rCol = Math.floor(mix(32, 255, Math.pow(light, 0.75)));
-        const gCol = Math.floor(mix(1, 218, Math.pow(light, 2.3)));
-        const bCol = Math.floor(mix(12, 240, Math.pow(light, 1.5)));
-        ctx.fillStyle = `rgb(${rCol},${gCol},${bCol})`;
-        ctx.fillText(ch, px, py);
-
-        if (rim > 0.30) {
-          glowChars.push({ ch, px, py, rim });
-        }
-      }
-    }
-
-    if (glowChars.length > 0) {
-      ctx.save();
-      ctx.shadowColor = "rgba(255, 75, 160, 0.95)";
-      ctx.shadowBlur = 7;
-      for (let i = 0; i < glowChars.length; i++) {
-        const gc = glowChars[i];
-        const gVal = Math.floor(mix(175, 242, gc.rim));
-        const bVal = Math.floor(mix(210, 254, gc.rim));
-        ctx.fillStyle = `rgb(255, ${gVal}, ${bVal})`;
-        ctx.fillText(gc.ch, gc.px, gc.py);
-      }
-      ctx.restore();
-    }
-
-    const centerPx = cx * charW;
-    const centerPy = coreY * charH;
-    const radGlow = ctx.createRadialGradient(centerPx, centerPy, 1, centerPx, centerPy, coreRadius * charW * 1.15);
-    radGlow.addColorStop(0, "rgba(255, 190, 225, 0.35)");
-    radGlow.addColorStop(0.55, "rgba(255, 75, 155, 0.14)");
-    radGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
-
-    ctx.save();
-    ctx.globalCompositeOperation = "screen";
-    ctx.fillStyle = radGlow;
-    ctx.fillRect(0, 0, W, H);
-    ctx.restore();
-
-    requestAnimationFrame(render);
+  for(let i=0;i<COUNT;i++){
+    const p=pts[i];
+    p.vx=(p.vx+(p.tx*sc*pulse-p.x)*0.055)*0.84;p.vy=(p.vy+(p.ty*sc*pulse-p.y)*0.055)*0.84;p.vz=(p.vz+(p.tz*sc*pulse-p.z)*0.055)*0.84;
+    p.x+=p.vx;p.y+=p.vy;p.z+=p.vz;
+    const x1=p.x*cY-p.z*sY,z1=p.x*sY+p.z*cY,y2=p.y*cX-z1*sX,z2=p.y*sX+z1*cX,pr=540/(540+z2);
+    proj[i]={p,sx:cx+x1*pr,sy:cy+y2*pr,z:z2,pr};
   }
+  proj.sort((a,b)=>b.z-a.z);
+
+  for(let i=0;i<COUNT;i++){
+    const {p,sx,sy,z,pr}=proj[i];if(p.txt||p.rim)continue;
+    const dn=Math.max(0.15,Math.min(1,(130-z)/250));
+    ctx.fillStyle=`rgb(${Math.floor(mix(75,245,dn))},${Math.floor(mix(8,110,Math.pow(dn,2.2)))},${Math.floor(mix(32,165,Math.pow(dn,1.5)))})`;
+    ctx.beginPath();ctx.arc(sx,sy,p.sz*pr*(0.6+0.4*dn),0,Math.PI*2);ctx.fill();
+  }
+  ctx.save();ctx.shadowColor="rgba(255,60,150,0.95)";ctx.shadowBlur=10;
+  for(let i=0;i<COUNT;i++){
+    const {p,sx,sy,z,pr}=proj[i];if(!p.rim)continue;
+    const dn=Math.max(0.25,Math.min(1,(130-z)/250));
+    ctx.fillStyle=`rgb(255,${Math.floor(mix(145,225,dn))},${Math.floor(mix(190,245,dn))})`;
+    ctx.beginPath();ctx.arc(sx,sy,p.sz*pr,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
+
+  ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";ctx.shadowColor="rgba(255,45,140,1)";ctx.shadowBlur=12;
+  for(let i=0;i<COUNT;i++){
+    const {p,sx,sy,pr}=proj[i];if(!p.txt)continue;
+    ctx.font=`bold ${Math.round(p.sz*pr)}px monospace`;ctx.fillStyle="rgb(255,240,248)";ctx.fillText(p.w,sx,sy);
+  }
+  ctx.restore();
+
+  ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="bold 15px monospace";
+  ctx.fillStyle="rgb(255,200,230)";ctx.shadowColor="rgba(255,55,145,0.95)";ctx.shadowBlur=10;
+  ctx.fillText(`${YOUR_NAME}  ♥  ${HER_NAME}`,cx,H-56);
+  ctx.font="11px monospace";ctx.fillStyle="rgba(255,180,215,0.55)";ctx.shadowBlur=0;
+  ctx.fillText("покрути пальцем • нажми на сердце",cx,H-34);
+  ctx.restore();
+
   requestAnimationFrame(render);
+}
+requestAnimationFrame(render);
 </script>
 </body>
 </html>
