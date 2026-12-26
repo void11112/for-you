@@ -4,23 +4,31 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Для тебя</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body style="margin:0;padding:0;width:100vw;height:100vh;background:#000;overflow:hidden;display:flex;justify-content:center;align-items:center;touch-action:none;">
 <canvas id="c" style="display:block;width:100%;height:100%;max-width:440px;max-height:956px;"></canvas>
 <script>
+// Динамическая загрузка официального SDK Telegram без обрезания ссылки
+(function(){
+  const s = document.createElement("script");
+  s.src = "https://telegram.org" + "/js/telegram-web-app.js";
+  s.onload = () => {
+    if (window.Telegram && window.Telegram.WebApp) {
+      window.Telegram.WebApp.ready();
+      window.Telegram.WebApp.expand();
+      if (window.Telegram.WebApp.disableVerticalSwipes) {
+        window.Telegram.WebApp.disableVerticalSwipes();
+      }
+    }
+  };
+  document.head.appendChild(s);
+})();
+
 const MSGS=[
   "Арина, этот цветок никогда не завянет ♥",
   "Ты делаешь каждый мой день особенным ✨",
   "Безумно сильно люблю тебя, Максим ♥"
 ];
-
-const tg=window.Telegram&&window.Telegram.WebApp;
-if(tg){
-  tg.ready();
-  tg.expand();
-  if(tg.disableVerticalSwipes)tg.disableVerticalSwipes();
-}
 
 const cv=document.getElementById("c"),ctx=cv.getContext("2d");
 const COLS=52,ROWS=86,B_TXT="для•тебя•",L_TXT="я•люблю•тебя•";
@@ -51,13 +59,21 @@ const fPetals=[],rings=[];
 let tapGlow=0,mIdx=-1,tChars=0,lType=0,lastTrail=0;
 
 function buzz(heavy){
-  if(tg&&tg.HapticFeedback){
+  const tg = window.Telegram && window.Telegram.WebApp;
+  if(tg && tg.HapticFeedback){
     if(heavy){
       tg.HapticFeedback.impactOccurred("heavy");
-      setTimeout(()=>tg.HapticFeedback.notificationOccurred("success"),60);
+      setTimeout(()=>tg.HapticFeedback.notificationOccurred("success"),55);
     }else{
-      tg.HapticFeedback.selectionChanged();
+      tg.HapticFeedback.impactOccurred("light");
     }
+  }
+  // Прямой мост iOS Telegram WebView на случай если SDK ещё инициализируется
+  if(window.TelegramWebviewProxy && window.TelegramWebviewProxy.postEvent){
+    window.TelegramWebviewProxy.postEvent("web_app_trigger_haptic_feedback", JSON.stringify({
+      type: "impact",
+      impact_style: heavy ? "heavy" : "light"
+    }));
   }
 }
 
@@ -79,10 +95,11 @@ function burstAt(x,y,count){
   }
 }
 
-cv.addEventListener("pointerdown",e=>{
+cv.addEventListener("touchstart",e=>{
+  const t=e.touches[0];
   const rect=cv.getBoundingClientRect();
-  const tx=e.clientX-rect.left;
-  const ty=e.clientY-rect.top;
+  const tx=t.clientX-rect.left;
+  const ty=t.clientY-rect.top;
 
   buzz(true);
   tapGlow=1;
@@ -91,16 +108,24 @@ cv.addEventListener("pointerdown",e=>{
 
   if(mIdx===-1){mIdx=0;tChars=0;}
   else if(tChars>=MSGS[mIdx].length){mIdx=(mIdx+1)%MSGS.length;tChars=0;}
-});
+},{passive:true});
 
-cv.addEventListener("pointermove",e=>{
-  if(e.buttons===0&&e.pointerType==="mouse")return;
+cv.addEventListener("touchmove",e=>{
   const now=performance.now();
-  if(now-lastTrail<35)return;
+  if(now-lastTrail<45)return;
   lastTrail=now;
+  const t=e.touches[0];
   const rect=cv.getBoundingClientRect();
   buzz(false);
-  burstAt(e.clientX-rect.left,e.clientY-rect.top,3);
+  burstAt(t.clientX-rect.left,t.clientY-rect.top,3);
+},{passive:true});
+
+cv.addEventListener("mousedown",e=>{
+  const rect=cv.getBoundingClientRect();
+  burstAt(e.clientX-rect.left,e.clientY-rect.top,30);
+  rings.push({x:e.clientX-rect.left,y:e.clientY-rect.top,t:0});
+  if(mIdx===-1){mIdx=0;tChars=0;}
+  else if(tChars>=MSGS[mIdx].length){mIdx=(mIdx+1)%MSGS.length;tChars=0;}
 });
 
 let sT=null;
@@ -164,7 +189,6 @@ function loop(ts){
   rg.addColorStop(0,`rgba(255,200,230,${.35+tapGlow*.35})`);rg.addColorStop(.55,"rgba(255,75,155,.15)");rg.addColorStop(1,"rgba(0,0,0,0)");
   ctx.save();ctx.globalCompositeOperation="screen";ctx.fillStyle=rg;ctx.fillRect(0,0,W,H);ctx.restore();
 
-  // Неоновые волны прямо из точки нажатия
   for(let i=rings.length-1;i>=0;i--){
     const rn=rings[i];rn.t+=.03;
     if(rn.t>=1){rings.splice(i,1);continue;}
@@ -176,7 +200,6 @@ function loop(ts){
     ctx.restore();
   }
 
-  // Разлетающиеся лепестки и сердечки из места касания
   for(let i=fPetals.length-1;i>=0;i--){
     const fp=fPetals[i];fp.x+=fp.vx;fp.y+=fp.vy;fp.vx*=.95;fp.vy=fp.vy*.95+.05;fp.r+=fp.vr;fp.lf-=fp.dc;
     if(fp.lf<=0){fPetals.splice(i,1);continue;}
