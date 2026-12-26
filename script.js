@@ -1,7 +1,3 @@
-window.onerror = function(msg, url, line) {
-  document.body.innerHTML = `<div style="color:#ff5588;font-family:monospace;padding:20px;font-size:14px;">Ошибка: ${msg} (строка ${line})</div>`;
-};
-
 const MSGS = [
   "Арина, эта роза никогда не завянет 💙",
   "Ты делаешь каждый мой день особенным ✨",
@@ -31,14 +27,14 @@ const sm = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e
 
 function rose3D(rI, i, k, u, v, bl, t) {
   const lNorm = rI / 3;
-  const wave = Math.sin(t * 1.4 + rI * 1.2 + i * 0.85) * 0.018 * bl;
+  const wave = Math.sin(t * 1.4 + rI * 1.2 + i * 0.85) * 0.016 * bl;
   const phi = (2 * Math.PI * i) / k + rI * 2.39996 + t * (0.06 - lNorm * 0.09) + wave;
   const openTilt = mix(0.18 + lNorm * 0.08, 0.36 + lNorm * 0.86, bl);
   const cup = -Math.sin(u * Math.PI * 0.88) * (0.24 - lNorm * 0.06);
   const curl = Math.pow(Math.max(0, u - 0.65) / 0.35, 2) * (0.18 + 0.24 * bl) * (0.4 + 0.6 * lNorm);
   const a = openTilt + cup + curl;
   const len = (0.48 + lNorm * 0.56) * mix(0.55, 1, bl);
-  const wid = (0.28 + lNorm * 0.24) * Math.sin(Math.pow(u, 0.68) * Math.PI) * mix(0.55, 1, bl);
+  const wid = (0.29 + lNorm * 0.24) * Math.sin(Math.pow(u, 0.68) * Math.PI) * mix(0.55, 1, bl);
   const bowl = (1 - v * v) * 0.07 * (1 - lNorm * 0.25);
   const r = u * len, x0 = r * Math.sin(a) + bowl * Math.cos(a), z0 = r * Math.cos(a) + (1 - lNorm) * 0.22 - bowl * Math.sin(a), y0 = v * wid;
   const tw = v * 0.14 * (1 - lNorm * 0.35), c = Math.cos(phi + tw), s = Math.sin(phi + tw);
@@ -96,32 +92,35 @@ function loop(ts) {
   const tot = COLS * ROWS, lG = new Float32Array(tot).fill(-1), rG = new Float32Array(tot), mk = new Uint8Array(tot), cl = [];
   for (let p = 0; p < ptl.length; p++) {
     const { rI, k, i } = ptl[p], lNorm = rI / 3; mk.fill(0); cl.length = 0;
-    for (let iu = 0; iu <= 105; iu++) {
-      const u = iu / 105;
-      for (let iv = -40; iv <= 40; iv++) {
-        const v = iv / 40, ell = u * u * 0.88 + v * v * 0.96; if (ell > 1) continue;
+    for (let iu = 0; iu <= 115; iu++) {
+      const u = iu / 115;
+      for (let iv = -44; iv <= 44; iv++) {
+        const v = iv / 44, ell = u * u * 0.88 + v * v * 0.96; if (ell > 1) continue;
         const pt = rose3D(rI, i, k, u, v, bl, el), sx = Math.round(cx + pt[0] * sX), sy = Math.round(cy + (pt[1] * ct - pt[2] * st) * sY);
         if (sx < 0 || sx >= COLS || sy < 0 || sy >= ROWS) continue;
         const idx = sy * COLS + sx; if (mk[idx]) continue; mk[idx] = 1;
-        const rim = sm(0.76, 0.98, ell) * sm(0.18, 0.45, u), l = 0.06 + Math.pow(sm(0.12, 0.92, u), 1.5) * (1 - 0.28 * Math.pow(Math.abs(v), 1.6)) * 0.56 + rim * 0.74 + (1 - lNorm) * 0.07;
+        // Более плотный и чёткий контур лепестка (начинается с 0.72)
+        const rim = sm(0.72, 0.95, ell) * sm(0.14, 0.38, u);
+        const l = 0.10 + Math.pow(sm(0.10, 0.90, u), 1.4) * (1 - 0.26 * Math.pow(Math.abs(v), 1.6)) * 0.58 + rim * 0.82 + (1 - lNorm) * 0.08;
         cl.push({ sx, sy, idx, l, rim });
       }
     }
+    // Усиленная тёмная тень под краем каждого верхнего лепестка для максимальной чёткости
     for (let c = 0; c < cl.length; c++) {
       const { sx, sy } = cl[c];
       for (let dy = -2; dy <= 3; dy++) for (let dx = -2; dx <= 2; dx++) {
         const nx = sx + dx, ny = sy + dy; if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
         const ni = ny * COLS + nx;
-        if (!mk[ni] && lG[ni] > 0) { const d = Math.hypot(dx, dy); if (d <= 2.8) { const sh = sm(0.5, 2.8, d); lG[ni] *= (0.12 + 0.88 * sh); rG[ni] *= sh; } }
+        if (!mk[ni] && lG[ni] > 0) { const d = Math.hypot(dx, dy); if (d <= 3.0) { const sh = sm(0.4, 3.0, d); lG[ni] *= (0.06 + 0.94 * sh); rG[ni] *= sh * 0.7; } }
       }
     }
-    for (let c = 0; c < cl.length; c++) { const o = cl[c]; lG[o.idx] = Math.max(0.04, Math.min(1, o.l)); rG[o.idx] = o.rim; }
+    for (let c = 0; c < cl.length; c++) { const o = cl[c]; lG[o.idx] = Math.max(0.05, Math.min(1, o.l)); rG[o.idx] = o.rim; }
   }
 
   const pls = 0.88 + 0.12 * Math.sin(el * 2.4) + tapGlow * 0.35, cR = 4.8 * bl * pls, cY = cy - 1.2;
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
     const d = Math.hypot(x - cx, (y - cY) / 0.72);
-    if (d <= cR) { const idx = y * COLS + x, gb = Math.pow(1 - d / Math.max(0.1, cR), 1.8); if (lG[idx] < 0) lG[idx] = 0.05; lG[idx] = Math.min(1, lG[idx] + gb * 0.82); rG[idx] = Math.max(rG[idx], gb * 0.9); }
+    if (d <= cR) { const idx = y * COLS + x, gb = Math.pow(1 - d / Math.max(0.1, cR), 1.8); if (lG[idx] < 0) lG[idx] = 0.06; lG[idx] = Math.min(1, lG[idx] + gb * 0.82); rG[idx] = Math.max(rG[idx], gb * 0.9); }
   }
 
   const gl = [];
@@ -130,13 +129,23 @@ function loop(ts) {
     for (let x = 0; x < COLS; x++) {
       const idx = y * COLS + x; let l = lG[idx]; if (l < 0) continue; if (il) l = Math.min(1, l + 0.14);
       const ch = ph[(x + off) % ph.length], px = (x + 0.5) * cW, py = (y + 0.5) * cH;
-      ctx.fillStyle = `rgb(${Math.floor(mix(4, 185, Math.pow(l, 2.35)))},${Math.floor(mix(22, 238, Math.pow(l, 1.35)))},${Math.floor(mix(75, 255, Math.pow(l, 0.72)))})`;
-      ctx.fillText(ch, px, py); if (rG[idx] > 0.3) gl.push({ ch, px, py, rim: rG[idx] });
+      ctx.fillStyle = `rgb(${Math.floor(mix(8, 195, Math.pow(l, 2.2)))},${Math.floor(mix(38, 242, Math.pow(l, 1.3)))},${Math.floor(mix(105, 255, Math.pow(l, 0.68)))})`;
+      ctx.fillText(ch, px, py); if (rG[idx] > 0.22) gl.push({ ch, px, py, rim: rG[idx] });
     }
   }
+
+  // Двойной усиленный неоновый блум по контуру каждого лепестка
   if (gl.length) {
-    ctx.save(); ctx.shadowColor = "rgba(40,165,255,.98)"; ctx.shadowBlur = 8 + tapGlow * 6;
-    for (let i = 0; i < gl.length; i++) { const g = gl[i]; ctx.fillStyle = `rgb(${Math.floor(mix(145, 235, g.rim))},${Math.floor(mix(220, 250, g.rim))},255)`; ctx.fillText(g.ch, g.px, g.py); }
+    ctx.save();
+    ctx.shadowColor = "rgba(30, 165, 255, 1)";
+    ctx.shadowBlur = 13 + tapGlow * 8;
+    for (let p = 0; p < 2; p++) {
+      for (let i = 0; i < gl.length; i++) {
+        const g = gl[i];
+        ctx.fillStyle = `rgb(${Math.floor(mix(165, 245, g.rim))},${Math.floor(mix(228, 252, g.rim))},255)`;
+        ctx.fillText(g.ch, g.px, g.py);
+      }
+    }
     ctx.restore();
   }
 
