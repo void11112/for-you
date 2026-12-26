@@ -3,6 +3,12 @@ const COLS = 50, ROWS = 84, B_TXT = 'для•тебя•', L_TXT = 'я•люб
 const lRows = new Set(Array.of(20, 21, 31, 32, 51, 52, 62, 63));
 let W = 440, H = 956, dpr = 2;
 
+function getMsg(idx) {
+  if (idx === 0) return 'Арина, эта роза никогда не завянет 💙';
+  if (idx === 1) return 'Ты делаешь каждый мой день особенным ✨';
+  return 'Безумно сильно люблю тебя, Максим 💙';
+}
+
 function resize() {
   W = Math.min(window.innerWidth || 440, 440);
   H = window.innerHeight || 956;
@@ -30,8 +36,9 @@ cv.addEventListener('pointerdown', e => {
   const r = cv.getBoundingClientRect(), tx = e.clientX - r.left, ty = e.clientY - r.top;
   initAudio();
   buzz('heavy'); tapGlow = 1; spawn(tx, ty, 26); rings.push({ x: tx, y: ty, t: 0 });
-  if (mIdx === -1) { mIdx = 0; tChars = 0; }
-  else if (tChars >= MSGS.at(mIdx).length) { mIdx = (mIdx + 1) % MSGS.length; tChars = 0; }
+  mIdx = (mIdx + 1) % 3;
+  tChars = 0;
+  lType = 0;
 });
 
 cv.addEventListener('pointermove', e => {
@@ -138,7 +145,8 @@ function render(ts) {
 
   ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (mIdx >= 0) {
-    const ft = MSGS.at(mIdx); if (tChars < ft.length && ts - lType > 45) { tChars++; lType = ts; }
+    const ft = getMsg(mIdx);
+    if (tChars < ft.length && ts - lType > 40) { tChars++; lType = ts; }
     ctx.font = 'bold 14px monospace'; ctx.shadowColor = 'rgba(35,155,255,0.95)'; ctx.shadowBlur = 10; ctx.fillStyle = '#e0f4ff';
     ctx.fillText(ft.slice(0, tChars) + (Math.floor(el * 2.5) % 2 === 0 ? '▍' : ''), W * 0.5, H - 56);
   } else {
@@ -149,3 +157,4 @@ function render(ts) {
   requestAnimationFrame(render);
 }
 requestAnimationFrame(render);
+
