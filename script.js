@@ -1,6 +1,7 @@
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const COLS = 52, ROWS = 86, B_TXT = 'для•тебя•', L_TXT = 'я•люблю•тебя•';
-const lRows = new Set(Array.of(60, 61, 67, 68, 74, 75));
+const B_TXT = 'для•тебя•', L_TXT = 'я•люблю•тебя•';
+let COLS = 50, ROWS = 84;
+let lRows = new Set(Array.of(58, 59, 65, 66, 72, 73));
 let W = 440, H = 956, dpr = 2;
 
 function getMsg(idx) {
@@ -10,11 +11,17 @@ function getMsg(idx) {
 }
 
 function resize() {
-  W = Math.min(window.innerWidth || 440, 440);
+  W = Math.min(window.innerWidth || 440, 480);
   H = window.innerHeight || 956;
   dpr = Math.min(window.devicePixelRatio || 1, 3);
   cv.width = Math.round(W * dpr);
   cv.height = Math.round(H * dpr);
+
+  // Адаптация плотности сетки под ширину iPhone / Android
+  COLS = W < 380 ? 44 : 52;
+  ROWS = Math.max(70, Math.round(COLS * (H / W) * 0.84));
+  const midRow = Math.round(ROWS * 0.77);
+  lRows = new Set(Array.of(midRow - 5, midRow - 4, midRow, midRow + 1, midRow + 5, midRow + 6));
 }
 window.addEventListener('resize', resize);
 resize();
@@ -57,7 +64,6 @@ cv.addEventListener('pointermove', e => {
   const r = cv.getBoundingClientRect(); buzz('light'); spawn(e.clientX - r.left, e.clientY - r.top, 3, false);
 });
 
-// 3D-геометрия крыла бабочки (side: -1 левое / 1 правое, isUpper: верхнее / нижнее)
 function wingPt(side, isUpper, u, v, flap, t) {
   const r = u;
   const ang = v * (isUpper ? 0.68 : 0.58) + (isUpper ? 0.42 : -0.52);
@@ -69,13 +75,11 @@ function wingPt(side, isUpper, u, v, flap, t) {
   const ly = -r * Math.sin(ang) * shape;
   const arch = Math.sin(u * 3.14159) * 0.09;
 
-  // Угол взмаха крыла (верхние и нижние чуть со сдвигом фазы)
   const wingAngle = flap * (isUpper ? 1.0 : 0.82) + Math.sin(t * 2.2) * 0.06;
   const wx = side * lx * Math.cos(wingAngle);
   const wz = lx * Math.sin(wingAngle) + arch;
   const wy = ly;
 
-  // Лёгкий поворот всей бабочки в 3D пространстве
   const yaw = Math.sin(t * 0.9) * 0.28;
   const pitch = 0.48;
   const x1 = wx * Math.cos(yaw) + wz * Math.sin(yaw);
@@ -98,7 +102,6 @@ function render(ts) {
   const el = (ts - t0) / 1000;
   updateBeat(ts);
 
-  // Взмах крыльев: плавное парение + резкий взмах на каждом ударе бита
   const baseFlap = 0.35 + 0.38 * Math.sin(el * 3.6);
   const flap = Math.min(1.18, baseFlap + beatPulse * 0.58 + tapGlow * 0.35);
 
@@ -113,7 +116,6 @@ function render(ts) {
   const sX = COLS * (0.29 + beatPulse * 0.015), sY = ROWS * (0.18 + beatPulse * 0.01);
   const cx = COLS * 0.5, cy = ROWS * 0.77 + hoverY;
 
-  // Пыльца с крыльев на ударах баса
   if (beatPulse > 0.55 && ts - lastDust > 120) {
     lastDust = ts;
     spawn(cx * cW + (Math.random() - 0.5) * 70, cy * cH, 4, true);
@@ -146,7 +148,6 @@ function render(ts) {
         if (mk.at(idx)) continue;
         mk.fill(1, idx, idx + 1);
 
-        // Светящаяся кайма и прожилки крыльев бабочки
         const rim = sm(0.72, 0.96, ell) * sm(0.12, 0.35, u);
         const vein = Math.pow(Math.abs(Math.sin(v * 9.5 + u * 2.5)), 8) * 0.25 * sm(0.2, 0.85, u);
         const spot = (Math.hypot(u - 0.68, v - 0.1) < 0.14) ? 0.35 : 0;
@@ -158,7 +159,6 @@ function render(ts) {
     }
   }
 
-  // Светящееся тельце бабочки по центру
   for (let by = -4; by <= 5; by++) {
     const sx = Math.round(cx), sy = Math.round(cy + by * 0.7);
     if (sx >= 0 && sx < COLS && sy >= 0 && sy < ROWS) {
@@ -203,13 +203,14 @@ function render(ts) {
   }
 
   ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const msgFont = Math.max(12, Math.min(14, Math.round(W * 0.034)));
   if (mIdx >= 0) {
     const ft = getMsg(mIdx); if (tChars < ft.length && ts - lType > 40) { tChars++; lType = ts; }
-    ctx.font = 'bold 14px monospace'; ctx.shadowColor = 'rgba(65,235,220,0.95)'; ctx.shadowBlur = 10; ctx.fillStyle = '#e4fffc';
-    ctx.fillText(ft.slice(0, tChars) + (Math.floor(el * 2.5) % 2 === 0 ? '▍' : ''), W * 0.5, H - 36);
+    ctx.font = 'bold ' + msgFont + 'px monospace'; ctx.shadowColor = 'rgba(65,235,220,0.95)'; ctx.shadowBlur = 10; ctx.fillStyle = '#e4fffc';
+    ctx.fillText(ft.slice(0, tChars) + (Math.floor(el * 2.5) % 2 === 0 ? '▍' : ''), W * 0.5, H - 38);
   } else {
     ctx.font = '12px monospace'; ctx.fillStyle = 'rgba(155,235,230,' + (0.4 + 0.25 * Math.sin(el * 2.5)) + ')';
-    ctx.fillText('нажми в любое место ✨', W * 0.5, H - 32);
+    ctx.fillText('нажми в любое место ✨', W * 0.5, H - 34);
   }
   ctx.restore();
 

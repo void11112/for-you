@@ -14,7 +14,14 @@ let pcmData = null, sampleRate = 44100, prevEnergy = 0;
 
 function buzz(s) {
   const app = window.Telegram && window.Telegram.WebApp;
-  if (app && app.HapticFeedback) app.HapticFeedback.impactOccurred(s);
+  if (app && app.HapticFeedback) {
+    app.HapticFeedback.impactOccurred(s);
+  }
+  // Нативный вибромотор для Android-смартфонов
+  if (navigator.vibrate) {
+    const ms = s === 'heavy' ? 35 : (s === 'medium' ? 20 : 10);
+    navigator.vibrate(ms);
+  }
 }
 
 fetch('music.mp3')
