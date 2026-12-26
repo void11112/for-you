@@ -1,7 +1,7 @@
 const MSGS = [
-  "Арина, этот цветок никогда не завянет ♥",
+  "Арина, эта роза никогда не завянет 💙",
   "Ты делаешь каждый мой день особенным ✨",
-  "Безумно сильно люблю тебя, Максим ♥"
+  "Безумно сильно люблю тебя, Максим 💙"
 ];
 
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -13,9 +13,9 @@ if (tg) {
 
 const cv = document.getElementById("c");
 const ctx = cv.getContext("2d");
-const COLS = 52, ROWS = 86;
+const COLS = 54, ROWS = 88;
 const B_TXT = "для•тебя•", L_TXT = "я•люблю•тебя•";
-const lRows = new Set([20, 21, 31, 32, 53, 54, 64, 65]);
+const lRows = new Set([22, 23, 33, 34, 53, 54, 64, 65]);
 let W, H, dpr;
 
 function sz() {
@@ -34,18 +34,31 @@ const sm = (e0, e1, x) => {
   return t * t * (3 - 2 * t);
 };
 
-function p3d(rI, i, u, v, bl, t) {
-  const top = rI === 1;
-  const phi = (2 * Math.PI * i) / 7 + (top ? 0 : Math.PI / 7) + t * (top ? 0.08 : -0.05) + Math.sin(t * 1.5 + rI * 1.3 + i * 0.9) * 0.022 * bl;
-  const a = mix(0.22 + rI * 0.04, top ? 0.68 : 1.15, bl) - Math.sin(u * Math.PI) * 0.16 + Math.pow(u, 2.1) * (0.2 + 0.12 * bl);
-  const len = (top ? 0.82 : 1.04) * mix(0.45, 1, bl);
-  const wid = (top ? 0.36 : 0.44) * Math.pow(Math.sin(u * Math.PI), 0.72) * mix(0.45, 1, bl);
-  const bt = (1 - v * v) * 0.075 * Math.sin(u * Math.PI);
+// 3D-геометрия многослойной розы (4 яруса: 4 + 6 + 7 + 8 лепестков)
+function rose3D(rI, totalR, i, k, u, v, bl, t) {
+  const lNorm = rI / (totalR - 1);
+  const wave = Math.sin(t * 1.4 + rI * 1.2 + i * 0.85) * 0.018 * bl;
+  // Спиральное смещение золотого угла (2.39996 рад) — как у настоящей розы
+  const phi = (2 * Math.PI * i) / k + rI * 2.39996 + t * (0.06 - lNorm * 0.09) + wave;
+
+  // Внутренние лепестки стоят почти вертикально бутоном, внешние широко раскрываются и отгибаются
+  const openTilt = mix(0.18 + lNorm * 0.08, 0.36 + lNorm * 0.86, bl);
+  const cup = -Math.sin(u * Math.PI * 0.88) * (0.24 - lNorm * 0.06);
+  const lipCurl = Math.pow(Math.max(0, u - 0.65) / 0.35, 2.0) * (0.18 + 0.24 * bl) * (0.4 + 0.6 * lNorm);
+  const a = openTilt + cup + lipCurl;
+
+  const len = (0.48 + lNorm * 0.56) * mix(0.55, 1.0, bl);
+  const wid = (0.28 + lNorm * 0.24) * Math.sin(Math.pow(u, 0.68) * Math.PI) * mix(0.55, 1.0, bl);
+  const bowl = (1 - v * v) * 0.07 * (1 - lNorm * 0.25);
+
   const r = u * len;
-  const x0 = r * Math.sin(a) + bt * Math.cos(a);
-  const z0 = r * Math.cos(a) + (top ? 0.16 : 0) - bt * Math.sin(a);
+  const x0 = r * Math.sin(a) + bowl * Math.cos(a);
+  const z0 = r * Math.cos(a) + (1 - lNorm) * 0.22 - bowl * Math.sin(a);
   const y0 = v * wid;
-  const c = Math.cos(phi), s = Math.sin(phi);
+
+  // Лёгкая характерная скрутка лепестка розы
+  const twist = v * 0.14 * (1 - lNorm * 0.35);
+  const c = Math.cos(phi + twist), s = Math.sin(phi + twist);
   return [x0 * c - y0 * s, x0 * s + y0 * c, z0];
 }
 
@@ -53,8 +66,9 @@ const fPetals = [], rings = [];
 let tapGlow = 0, mIdx = -1, tChars = 0, lType = 0, lastTrail = 0;
 
 function buzz(heavy) {
-  if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback) {
-    window.Telegram.WebApp.HapticFeedback.impactOccurred(heavy ? "heavy" : "light");
+  const app = window.Telegram && window.Telegram.WebApp;
+  if (app && app.HapticFeedback) {
+    app.HapticFeedback.impactOccurred(heavy ? "heavy" : "light");
   }
 }
 
@@ -93,12 +107,19 @@ cv.addEventListener("pointermove", e => {
   burstAt(e.clientX - rect.left, e.clientY - rect.top, 3);
 });
 
+const roseLayers = [
+  { rI: 3, k: 8 },
+  { rI: 2, k: 7 },
+  { rI: 1, k: 6 },
+  { rI: 0, k: 4 }
+];
+
 let sT = null;
 function loop(ts) {
   if (!sT) sT = ts;
   const el = (ts - sT) / 1000;
   tapGlow *= 0.92;
-  const bl = sm(0, 1, el < 2.4 ? el / 2.4 : 1) * (el < 2.4 ? 1 : 0.96 + 0.04 * Math.sin((el - 2.4) * 1.8) + tapGlow * 0.06);
+  const bl = sm(0, 1, el < 2.5 ? el / 2.5 : 1) * (el < 2.5 ? 1 : 0.96 + 0.04 * Math.sin((el - 2.5) * 1.8) + tapGlow * 0.06);
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = "#000";
@@ -110,13 +131,15 @@ function loop(ts) {
   ctx.textBaseline = "middle";
   ctx.textAlign = "center";
 
-  const ct = Math.cos(0.56), st = Math.sin(0.56);
-  const sX = COLS * 0.47, sY = ROWS * 0.33, cx = COLS * 0.5, cy = ROWS * 0.48;
+  const ct = Math.cos(0.58), st = Math.sin(0.58);
+  const sX = COLS * 0.47, sY = ROWS * 0.34, cx = COLS * 0.5, cy = ROWS * 0.48;
   const ptl = [];
-  for (let r = 0; r < 2; r++) {
-    for (let i = 0; i < 7; i++) {
-      const cp = p3d(r, i, 0.55, 0, bl, el);
-      ptl.push({ r, i, zr: cp[1] * st + cp[2] * ct });
+
+  for (let l = 0; l < roseLayers.length; l++) {
+    const { rI, k } = roseLayers[l];
+    for (let i = 0; i < k; i++) {
+      const cp = rose3D(rI, 4, i, k, 0.55, 0, bl, el);
+      ptl.push({ rI, k, i, zr: cp[1] * st + cp[2] * ct });
     }
   }
   ptl.sort((a, b) => a.zr - b.zr);
@@ -128,25 +151,35 @@ function loop(ts) {
   const cl = [];
 
   for (let p = 0; p < ptl.length; p++) {
-    const { r, i } = ptl[p];
+    const { rI, k, i } = ptl[p];
+    const lNorm = rI / 3;
     mk.fill(0);
     cl.length = 0;
-    for (let iu = 0; iu <= 110; iu++) {
-      const u = iu / 110;
-      for (let iv = -42; iv <= 42; iv++) {
-        const v = iv / 42;
-        const pt = p3d(r, i, u, v, bl, el);
+
+    for (let iu = 0; iu <= 105; iu++) {
+      const u = iu / 105;
+      for (let iv = -40; iv <= 40; iv++) {
+        const v = iv / 40;
+        const ell = u * u * 0.88 + v * v * 0.96;
+        if (ell > 1.0) continue;
+
+        const pt = rose3D(rI, 4, i, k, u, v, bl, el);
         const sx = Math.round(cx + pt[0] * sX);
         const sy = Math.round(cy + (pt[1] * ct - pt[2] * st) * sY);
         if (sx < 0 || sx >= COLS || sy < 0 || sy >= ROWS) continue;
         const idx = sy * COLS + sx;
         if (mk[idx]) continue;
         mk[idx] = 1;
-        const rim = sm(0.75, 0.96, Math.max(Math.abs(v), Math.pow(u, 2.7))) * sm(0.14, 0.36, u);
-        const l = 0.08 + Math.pow(sm(0.1, 0.9, u), 1.45) * (1 - 0.28 * Math.pow(Math.abs(v), 1.55)) * 0.58 + rim * 0.72 + (r === 1 ? 0.08 : -0.04);
+
+        const rim = sm(0.76, 0.98, ell) * sm(0.18, 0.45, u);
+        const baseGrad = Math.pow(sm(0.12, 0.92, u), 1.5);
+        const crease = 1.0 - 0.28 * Math.pow(Math.abs(v), 1.6);
+        const l = 0.06 + baseGrad * crease * 0.56 + rim * 0.74 + (1 - lNorm) * 0.07;
         cl.push({ sx, sy, idx, l, rim });
       }
     }
+
+    // Глубокая тень под краем каждого лепестка розы
     for (let c = 0; c < cl.length; c++) {
       const { sx, sy } = cl[c];
       for (let dy = -2; dy <= 3; dy++) {
@@ -158,13 +191,14 @@ function loop(ts) {
             const d = Math.hypot(dx, dy);
             if (d <= 2.8) {
               const sh = sm(0.5, 2.8, d);
-              lG[ni] *= (0.14 + 0.86 * sh);
+              lG[ni] *= (0.12 + 0.88 * sh);
               rG[ni] *= sh;
             }
           }
         }
       }
     }
+
     for (let c = 0; c < cl.length; c++) {
       const o = cl[c];
       lG[o.idx] = Math.max(0.04, Math.min(1, o.l));
@@ -172,8 +206,9 @@ function loop(ts) {
     }
   }
 
+  // Пульсирующее голубое свечение из глубины бутона
   const pls = 0.88 + 0.12 * Math.sin(el * 2.4) + tapGlow * 0.35;
-  const cR = 5.4 * bl * pls, cY = cy - 1.1;
+  const cR = 4.8 * bl * pls, cY = cy - 1.2;
   for (let y = 0; y < ROWS; y++) {
     for (let x = 0; x < COLS; x++) {
       const d = Math.hypot(x - cx, (y - cY) / 0.72);
@@ -181,8 +216,8 @@ function loop(ts) {
         const idx = y * COLS + x;
         const gb = Math.pow(1 - d / Math.max(0.1, cR), 1.8);
         if (lG[idx] < 0) lG[idx] = 0.05;
-        lG[idx] = Math.min(1, lG[idx] + gb * 0.85);
-        rG[idx] = Math.max(rG[idx], gb * 0.92);
+        lG[idx] = Math.min(1, lG[idx] + gb * 0.82);
+        rG[idx] = Math.max(rG[idx], gb * 0.90);
       }
     }
   }
@@ -197,19 +232,25 @@ function loop(ts) {
       if (il) l = Math.min(1, l + 0.14);
       const ch = ph[(x + off) % ph.length];
       const px = (x + 0.5) * cW, py = (y + 0.5) * cH;
-      ctx.fillStyle = `rgb(${Math.floor(mix(32, 255, Math.pow(l, 0.75)))},${Math.floor(mix(1, 218, Math.pow(l, 2.3)))},${Math.floor(mix(12, 240, Math.pow(l, 1.5)))})`;
+
+      // Сапфирово-синий -> ледяной неоново-голубой градиент
+      const rCol = Math.floor(mix(4, 185, Math.pow(l, 2.35)));
+      const gCol = Math.floor(mix(22, 238, Math.pow(l, 1.35)));
+      const bCol = Math.floor(mix(75, 255, Math.pow(l, 0.72)));
+      ctx.fillStyle = `rgb(${rCol},${gCol},${bCol})`;
       ctx.fillText(ch, px, py);
       if (rG[idx] > 0.3) gl.push({ ch, px, py, rim: rG[idx] });
     }
   }
 
+  // Яркий ледяно-синий контурный блум лепестков
   if (gl.length) {
     ctx.save();
-    ctx.shadowColor = "rgba(255,75,160,.95)";
-    ctx.shadowBlur = 7 + tapGlow * 6;
+    ctx.shadowColor = "rgba(40, 165, 255, 0.98)";
+    ctx.shadowBlur = 8 + tapGlow * 6;
     for (let i = 0; i < gl.length; i++) {
       const g = gl[i];
-      ctx.fillStyle = `rgb(255,${Math.floor(mix(175, 242, g.rim))},${Math.floor(mix(210, 254, g.rim))})`;
+      ctx.fillStyle = `rgb(${Math.floor(mix(145, 235, g.rim))}, ${Math.floor(mix(220, 250, g.rim))}, 255)`;
       ctx.fillText(g.ch, g.px, g.py);
     }
     ctx.restore();
@@ -217,15 +258,16 @@ function loop(ts) {
 
   const cPx = cx * cW, cPy = cY * cH;
   const rg = ctx.createRadialGradient(cPx, cPy, 1, cPx, cPy, cR * cW * 1.2);
-  rg.addColorStop(0, `rgba(255,200,230,${0.35 + tapGlow * 0.35})`);
-  rg.addColorStop(0.55, "rgba(255,75,155,.15)");
-  rg.addColorStop(1, "rgba(0,0,0,0)");
+  rg.addColorStop(0, `rgba(180, 235, 255, ${0.35 + tapGlow * 0.35})`);
+  rg.addColorStop(0.55, "rgba(35, 145, 255, 0.16)");
+  rg.addColorStop(1, "rgba(0, 0, 0, 0)");
   ctx.save();
   ctx.globalCompositeOperation = "screen";
   ctx.fillStyle = rg;
   ctx.fillRect(0, 0, W, H);
   ctx.restore();
 
+  // Синие неоновые волны при касании
   for (let i = rings.length - 1; i >= 0; i--) {
     const rn = rings[i];
     rn.t += 0.03;
@@ -233,14 +275,15 @@ function loop(ts) {
     ctx.save();
     ctx.beginPath();
     ctx.arc(rn.x, rn.y, rn.t * 85, 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(255,140,200,${(1 - rn.t) * 0.85})`;
-    ctx.shadowColor = "rgba(255,65,155,1)";
+    ctx.strokeStyle = `rgba(110, 205, 255, ${(1 - rn.t) * 0.85})`;
+    ctx.shadowColor = "rgba(35, 155, 255, 1)";
     ctx.shadowBlur = 10;
     ctx.lineWidth = 2 * (1 - rn.t);
     ctx.stroke();
     ctx.restore();
   }
 
+  // Разлетающиеся синие лепестки и сердечки из-под пальца
   for (let i = fPetals.length - 1; i >= 0; i--) {
     const fp = fPetals[i];
     fp.x += fp.vx; fp.y += fp.vy;
@@ -251,40 +294,5 @@ function loop(ts) {
     ctx.translate(fp.x, fp.y);
     ctx.rotate(fp.r);
     ctx.globalAlpha = fp.lf;
-    ctx.shadowColor = "rgba(255,65,155,.95)";
+    ctx.shadowColor = "rgba(40, 165, 255, 0.95)";
     ctx.shadowBlur = 8;
-    ctx.fillStyle = fp.br ? "#ffd1e8" : "#ff5ca3";
-    if (fp.heart) {
-      ctx.font = `${Math.round(fp.sz * 2)}px monospace`;
-      ctx.fillText("♥", 0, 0);
-    } else {
-      ctx.beginPath();
-      ctx.moveTo(0, -fp.sz);
-      ctx.quadraticCurveTo(fp.sz * 0.7, 0, 0, fp.sz);
-      ctx.quadraticCurveTo(-fp.sz * 0.7, 0, 0, -fp.sz);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  ctx.save();
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  if (mIdx >= 0) {
-    const ft = MSGS[mIdx];
-    if (tChars < ft.length && ts - lType > 45) { tChars++; lType = ts; }
-    ctx.font = "bold 14px monospace";
-    ctx.shadowColor = "rgba(255,55,145,.95)";
-    ctx.shadowBlur = 10;
-    ctx.fillStyle = "#ffe6f2";
-    ctx.fillText(ft.slice(0, tChars) + (Math.floor(el * 2.5) % 2 === 0 ? "▍" : ""), W * 0.5, H - 56);
-  } else {
-    ctx.font = "12px monospace";
-    ctx.fillStyle = `rgba(255,185,220,${0.4 + 0.25 * Math.sin(el * 2.5)})`;
-    ctx.fillText("нажми в любое место ✨", W * 0.5, H - 48);
-  }
-  ctx.restore();
-
-  requestAnimationFrame(loop);
-}
-requestAnimationFrame(loop);
