@@ -1,18 +1,15 @@
-const MSGS = [
-  "Арина, эта роза никогда не завянет 💙",
-  "Ты делаешь каждый мой день особенным ✨",
-  "Безумно сильно люблю тебя, Максим 💙"
-];
+window.onerror = function(msg, url, line) {
+  document.body.innerHTML = `<div style="color:#ff5588;font-family:monospace;padding:20px;font-size:14px;">Ошибка: ${msg} (строка ${line})</div>`;
+};
 
+const MSGS = ["Арина, эта роза никогда не завянет 💙", "Ты делаешь каждый мой день особенным ✨", "Безумно сильно люблю тебя, Максим 💙"];
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); if (tg.disableVerticalSwipes) tg.disableVerticalSwipes(); }
 
-// Настройка фоновой музыки (файл music.mp3 в корне репозитория)
 const bgMusic = new Audio("music.mp3");
 bgMusic.loop = true;
 bgMusic.volume = 0.75;
-let musicStarted = false;
-let heartbeatActive = false;
+let musicStarted = false, heartbeatActive = false;
 
 const cv = document.getElementById("c"), ctx = cv.getContext("2d");
 const COLS = 54, ROWS = 88, B_TXT = "для•тебя•", L_TXT = "я•люблю•тебя•";
@@ -33,17 +30,15 @@ const mix = (a, b, t) => a + (b - a) * t;
 const sm = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
 function rose3D(rI, i, k, u, v, bl, t) {
-  const lNorm = rI / 3;
-  const wave = Math.sin(t * 1.4 + rI * 1.2 + i * 0.85) * 0.015 * bl;
+  const lNorm = rI / 3, wave = Math.sin(t * 1.4 + rI * 1.2 + i * 0.85) * 0.015 * bl;
   const phi = (2 * Math.PI * i) / k + rI * 2.39996 + t * (0.06 - lNorm * 0.09) + wave;
   const openTilt = mix(0.22 + lNorm * 0.08, 0.44 + lNorm * 0.82, bl);
   const cup = -Math.sin(u * Math.PI * 0.88) * (0.20 - lNorm * 0.05);
   const curl = Math.pow(Math.max(0, u - 0.65) / 0.35, 2) * (0.16 + 0.22 * bl) * (0.4 + 0.6 * lNorm);
   const a = openTilt + cup + curl;
-  const len = (0.50 + lNorm * 0.54) * mix(0.55, 1, bl);
-  const wid = (0.30 + lNorm * 0.24) * Math.sin(Math.pow(u, 0.68) * Math.PI) * mix(0.55, 1, bl);
-  const bowl = (1 - v * v) * 0.06 * (1 - lNorm * 0.25);
-  const r = u * len, x0 = r * Math.sin(a) + bowl * Math.cos(a), z0 = r * Math.cos(a) + (1 - lNorm) * 0.20 - bowl * Math.sin(a), y0 = v * wid;
+  const len = (0.50 + lNorm * 0.54) * mix(0.55, 1, bl), wid = (0.30 + lNorm * 0.24) * Math.sin(Math.pow(u, 0.68) * Math.PI) * mix(0.55, 1, bl);
+  const bowl = (1 - v * v) * 0.06 * (1 - lNorm * 0.25), r = u * len;
+  const x0 = r * Math.sin(a) + bowl * Math.cos(a), z0 = r * Math.cos(a) + (1 - lNorm) * 0.20 - bowl * Math.sin(a), y0 = v * wid;
   const tw = v * 0.12 * (1 - lNorm * 0.35), c = Math.cos(phi + tw), s = Math.sin(phi + tw);
   return [x0 * c - y0 * s, x0 * s + y0 * c, z0];
 }
@@ -53,23 +48,16 @@ let tapGlow = 0, beatPulse = 0, mIdx = -1, tChars = 0, lType = 0, lastTrail = 0;
 
 function buzz(style) {
   const app = window.Telegram && window.Telegram.WebApp;
-  if (app && app.HapticFeedback) {
-    app.HapticFeedback.impactOccurred(style);
-  }
+  if (app && app.HapticFeedback) app.HapticFeedback.impactOccurred(style);
 }
 
-// Двойной удар сердцебиения ("тук-тук") каждые 1.05 секунды
 function startHeartbeat() {
   if (heartbeatActive) return;
   heartbeatActive = true;
   const beat = () => {
     if (!document.hidden) {
-      buzz("heavy");
-      beatPulse = 1.0;
-      setTimeout(() => {
-        buzz("medium");
-        beatPulse = 0.75;
-      }, 170);
+      buzz("heavy"); beatPulse = 1.0;
+      setTimeout(() => { buzz("medium"); beatPulse = 0.75; }, 170);
     }
   };
   beat();
@@ -85,27 +73,15 @@ function burstAt(x, y, count) {
 
 cv.addEventListener("pointerdown", e => {
   const rect = cv.getBoundingClientRect(), tx = e.clientX - rect.left, ty = e.clientY - rect.top;
-
-  // При первом касании запускаем Lil Peep и ритм сердцебиения
-  if (!musicStarted) {
-    musicStarted = true;
-    bgMusic.play().catch(() => {});
-    startHeartbeat();
-  }
-
-  buzz("heavy");
-  tapGlow = 1;
-  burstAt(tx, ty, 30);
-  rings.push({ x: tx, y: ty, t: 0 });
+  if (!musicStarted) { musicStarted = true; bgMusic.play().catch(() => {}); startHeartbeat(); }
+  buzz("heavy"); tapGlow = 1; burstAt(tx, ty, 30); rings.push({ x: tx, y: ty, t: 0 });
   if (mIdx === -1) { mIdx = 0; tChars = 0; } else if (tChars >= MSGS[mIdx].length) { mIdx = (mIdx + 1) % MSGS.length; tChars = 0; }
 });
 
 cv.addEventListener("pointermove", e => {
   if (e.buttons === 0 && e.pointerType === "mouse") return;
   const now = performance.now(); if (now - lastTrail < 45) return; lastTrail = now;
-  const rect = cv.getBoundingClientRect();
-  buzz("light");
-  burstAt(e.clientX - rect.left, e.clientY - rect.top, 3);
+  const rect = cv.getBoundingClientRect(); buzz("light"); burstAt(e.clientX - rect.left, e.clientY - rect.top, 3);
 });
 
 const rLayers = [{ rI: 3, k: 8 }, { rI: 2, k: 7 }, { rI: 1, k: 6 }, { rI: 0, k: 4 }];
@@ -114,10 +90,7 @@ let sT = null;
 function loop(ts) {
   if (!sT) sT = ts;
   const el = (ts - sT) / 1000;
-  tapGlow *= 0.92;
-  beatPulse *= 0.88;
-
-  // Роза слегка вздрагивает в такт ударам сердца
+  tapGlow *= 0.92; beatPulse *= 0.88;
   const bl = sm(0, 1, el < 2.5 ? el / 2.5 : 1) * (el < 2.5 ? 1 : 0.96 + 0.03 * Math.sin((el - 2.5) * 1.8) + beatPulse * 0.045 + tapGlow * 0.05);
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
@@ -152,17 +125,13 @@ function loop(ts) {
       for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
         const nx = sx + dx, ny = sy + dy; if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
         const ni = ny * COLS + nx;
-        if (!mk[ni] && lG[ni] > 0) {
-          const d = Math.hypot(dx, dy);
-          if (d <= 3.5) { const sh = sm(0.5, 3.5, d); lG[ni] *= (0.02 + 0.98 * sh); rG[ni] *= sh * 0.4; }
-        }
+        if (!mk[ni] && lG[ni] > 0) { const d = Math.hypot(dx, dy); if (d <= 3.5) { const sh = sm(0.5, 3.5, d); lG[ni] *= (0.02 + 0.98 * sh); rG[ni] *= sh * 0.4; } }
       }
     }
     for (let c = 0; c < cl.length; c++) { const o = cl[c]; lG[o.idx] = Math.max(0.04, Math.min(1, o.l)); rG[o.idx] = o.rim; }
   }
 
-  const pls = 0.88 + 0.12 * Math.sin(el * 2.4) + beatPulse * 0.35 + tapGlow * 0.3;
-  const cR = 4.8 * bl * pls, cY = cy - 0.8;
+  const pls = 0.88 + 0.12 * Math.sin(el * 2.4) + beatPulse * 0.35 + tapGlow * 0.3, cR = 4.8 * bl * pls, cY = cy - 0.8;
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
     const d = Math.hypot(x - cx, (y - cY) / 0.72);
     if (d <= cR) { const idx = y * COLS + x, gb = Math.pow(1 - d / Math.max(0.1, cR), 1.8); if (lG[idx] < 0) lG[idx] = 0.06; lG[idx] = Math.min(1, lG[idx] + gb * 0.82); rG[idx] = Math.max(rG[idx], gb * 0.9); }
@@ -178,18 +147,9 @@ function loop(ts) {
       ctx.fillText(ch, px, py); if (rG[idx] > 0.22) gl.push({ ch, px, py, rim: rG[idx] });
     }
   }
-
   if (gl.length) {
-    ctx.save();
-    ctx.shadowColor = "rgba(30, 165, 255, 1)";
-    ctx.shadowBlur = 13 + beatPulse * 6 + tapGlow * 8;
-    for (let p = 0; p < 2; p++) {
-      for (let i = 0; i < gl.length; i++) {
-        const g = gl[i];
-        ctx.fillStyle = `rgb(${Math.floor(mix(165, 245, g.rim))},${Math.floor(mix(228, 252, g.rim))},255)`;
-        ctx.fillText(g.ch, g.px, g.py);
-      }
-    }
+    ctx.save(); ctx.shadowColor = "rgba(30, 165, 255, 1)"; ctx.shadowBlur = 13 + beatPulse * 6 + tapGlow * 8;
+    for (let p = 0; p < 2; p++) for (let i = 0; i < gl.length; i++) { const g = gl[i]; ctx.fillStyle = `rgb(${Math.floor(mix(165, 245, g.rim))},${Math.floor(mix(228, 252, g.rim))},255)`; ctx.fillText(g.ch, g.px, g.py); }
     ctx.restore();
   }
 
@@ -216,3 +176,6 @@ function loop(ts) {
   ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle";
   if (mIdx >= 0) {
     const ft = MSGS[mIdx]; if (tChars < ft.length && ts - lType > 45) { tChars++; lType = ts; }
+    ctx.font = "bold 14px monospace"; ctx.shadowColor = "rgba(35,155,255,.95)"; ctx.shadowBlur = 10; ctx.fillStyle = "#e0f4ff";
+    ctx.fillText(ft.slice(0, tChars) + (Math.floor(el * 2.5) % 2 === 0 ? "▍" : ""), W * 0.5, H - 56);
+  } else {
