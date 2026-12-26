@@ -1,8 +1,8 @@
-const MSGS = [
+const MSGS = Array.of(
   'Арина, эта роза никогда не завянет 💙',
   'Ты делаешь каждый мой день особенным ✨',
   'Безумно сильно люблю тебя, Максим 💙'
-];
+);
 
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) {
@@ -26,15 +26,15 @@ function initAudio() {
   if (started) return;
   started = true;
   bgMusic.play().catch(() => {});
-  // Ритм в темпе трека Lil Peep — Absolute in Doubt (~116 BPM -> удар каждые 517 мс)
+  // Ритм в темпе трека FACE — 24/7 (120 BPM -> удар каждые 500 мс)
   setInterval(() => {
     if (document.hidden || bgMusic.paused) return;
     beatPulse = 1.0;
-    buzz('medium');
-  }, 517);
+    buzz('heavy');
+  }, 500);
 }
 
 function updateBeat() {
   tapGlow *= 0.90;
-  beatPulse *= 0.85;
+  beatPulse *= 0.84;
 }
