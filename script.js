@@ -1,8 +1,12 @@
-const MSGS = [
+window.onerror = function(m, u, l) {
+  document.body.innerHTML = '<div style="color:#ff5588;font-family:monospace;padding:20px">' + m + ' (' + l + ')</div>';
+};
+
+const MSGS = new Array(
   'Арина, эта роза никогда не завянет 💙',
   'Ты делаешь каждый мой день особенным ✨',
   'Безумно сильно люблю тебя, Максим 💙'
-];
+);
 
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) {
@@ -18,7 +22,7 @@ let musicStarted = false, hbActive = false;
 
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const COLS = 54, ROWS = 88, B_TXT = 'для•тебя•', L_TXT = 'я•люблю•тебя•';
-const lRows = new Set([22, 23, 33, 34, 53, 54, 64, 65]);
+const lRows = new Set(new Array(22, 23, 33, 34, 53, 54, 64, 65));
 let W, H, dpr;
 
 function sz() {
@@ -51,10 +55,10 @@ function rose3D(rI, i, k, u, v, bl, t) {
   const y0 = v * wid;
   const tw = v * 0.12 * (1 - lNorm * 0.35);
   const c = Math.cos(phi + tw), s = Math.sin(phi + tw);
-  return [x0 * c - y0 * s, x0 * s + y0 * c, z0];
+  return { x: x0 * c - y0 * s, y: x0 * s + y0 * c, z: z0 };
 }
 
-const fPetals = [], rings = [];
+const fPetals = new Array(), rings = new Array();
 let tapGlow = 0, beatPulse = 0, mIdx = -1, tChars = 0, lType = 0, lastTrail = 0;
 
 function buzz(style) {
@@ -106,7 +110,7 @@ cv.addEventListener('pointerdown', e => {
   burstAt(tx, ty, 30);
   rings.push({ x: tx, y: ty, t: 0 });
   if (mIdx === -1) { mIdx = 0; tChars = 0; }
-  else if (tChars >= MSGS[mIdx].length) { mIdx = (mIdx + 1) % MSGS.length; tChars = 0; }
+  else if (tChars >= MSGS.at(mIdx).length) { mIdx = (mIdx + 1) % MSGS.length; tChars = 0; }
 });
 
 cv.addEventListener('pointermove', e => {
@@ -119,7 +123,7 @@ cv.addEventListener('pointermove', e => {
   burstAt(e.clientX - rect.left, e.clientY - rect.top, 3);
 });
 
-const rLayers = [{ rI: 3, k: 8 }, { rI: 2, k: 7 }, { rI: 1, k: 6 }, { rI: 0, k: 4 }];
+const rLayers = new Array({ rI: 3, k: 8 }, { rI: 2, k: 7 }, { rI: 1, k: 6 }, { rI: 0, k: 4 });
 let sT = null;
 
 function loop(ts) {
@@ -141,12 +145,12 @@ function loop(ts) {
 
   const ct = Math.cos(0.38), st = Math.sin(0.38);
   const sX = COLS * 0.47, sY = ROWS * 0.31, cx = COLS * 0.5, cy = ROWS * 0.48;
-  const ptl = [];
+  const ptl = new Array();
   for (let l = 0; l < rLayers.length; l++) {
-    const rI = rLayers[l].rI, k = rLayers[l].k;
-    for (let i = 0; i < k; i++) {
-      const cp = rose3D(rI, i, k, 0.55, 0, bl, el);
-      ptl.push({ rI: rI, k: k, i: i, zr: cp[1] * st + cp[2] * ct });
+    const lr = rLayers.at(l);
+    for (let i = 0; i < lr.k; i++) {
+      const cp = rose3D(lr.rI, i, lr.k, 0.55, 0, bl, el);
+      ptl.push({ rI: lr.rI, k: lr.k, i: i, zr: cp.y * st + cp.z * ct });
     }
   }
   ptl.sort((a, b) => a.zr - b.zr);
@@ -155,10 +159,10 @@ function loop(ts) {
   const lG = new Float32Array(tot).fill(-1);
   const rG = new Float32Array(tot);
   const mk = new Uint8Array(tot);
-  const cl = [];
+  const cl = new Array();
 
   for (let p = 0; p < ptl.length; p++) {
-    const rI = ptl[p].rI, k = ptl[p].k, i = ptl[p].i, lNorm = rI / 3;
+    const item = ptl.at(p), lNorm = item.rI / 3;
     mk.fill(0);
     cl.length = 0;
     for (let iu = 0; iu <= 110; iu++) {
@@ -166,40 +170,40 @@ function loop(ts) {
       for (let iv = -42; iv <= 42; iv++) {
         const v = iv / 42, ell = u * u * 0.88 + v * v * 0.96;
         if (ell > 1) continue;
-        const pt = rose3D(rI, i, k, u, v, bl, el);
-        const sx = Math.round(cx + pt[0] * sX);
-        const sy = Math.round(cy + (pt[1] * ct - pt[2] * st) * sY);
+        const pt = rose3D(item.rI, item.i, item.k, u, v, bl, el);
+        const sx = Math.round(cx + pt.x * sX);
+        const sy = Math.round(cy + (pt.y * ct - pt.z * st) * sY);
         if (sx < 0 || sx >= COLS || sy < 0 || sy >= ROWS) continue;
         const idx = sy * COLS + sx;
-        if (mk[idx]) continue;
-        mk[idx] = 1;
+        if (mk.at(idx)) continue;
+        mk.set(new Array(1), idx);
         const rim = sm(0.72, 0.95, ell) * sm(0.14, 0.38, u);
         const l = 0.12 + Math.pow(sm(0.10, 0.90, u), 1.4) * (1 - 0.26 * Math.pow(Math.abs(v), 1.6)) * 0.58 + rim * 0.82 + (1 - lNorm) * 0.08;
         cl.push({ sx: sx, sy: sy, idx: idx, l: l, rim: rim });
       }
     }
     for (let c = 0; c < cl.length; c++) {
-      const sx = cl[c].sx, sy = cl[c].sy;
+      const cell = cl.at(c);
       for (let dy = -3; dy <= 3; dy++) {
         for (let dx = -3; dx <= 3; dx++) {
-          const nx = sx + dx, ny = sy + dy;
+          const nx = cell.sx + dx, ny = cell.sy + dy;
           if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
           const ni = ny * COLS + nx;
-          if (!mk[ni] && lG[ni] > 0) {
+          if (!mk.at(ni) && lG.at(ni) > 0) {
             const d = Math.hypot(dx, dy);
             if (d <= 3.5) {
               const sh = sm(0.5, 3.5, d);
-              lG[ni] *= (0.02 + 0.98 * sh);
-              rG[ni] *= sh * 0.4;
+              lG.set(new Array(lG.at(ni) * (0.02 + 0.98 * sh)), ni);
+              rG.set(new Array(rG.at(ni) * sh * 0.4), ni);
             }
           }
         }
       }
     }
     for (let c = 0; c < cl.length; c++) {
-      const o = cl[c];
-      lG[o.idx] = Math.max(0.04, Math.min(1, o.l));
-      rG[o.idx] = o.rim;
+      const o = cl.at(c);
+      lG.set(new Array(Math.max(0.04, Math.min(1, o.l))), o.idx);
+      rG.set(new Array(o.rim), o.idx);
     }
   }
 
@@ -210,29 +214,29 @@ function loop(ts) {
       const d = Math.hypot(x - cx, (y - cY) / 0.72);
       if (d <= cR) {
         const idx = y * COLS + x, gb = Math.pow(1 - d / Math.max(0.1, cR), 1.8);
-        if (lG[idx] < 0) lG[idx] = 0.06;
-        lG[idx] = Math.min(1, lG[idx] + gb * 0.82);
-        rG[idx] = Math.max(rG[idx], gb * 0.9);
+        const curL = lG.at(idx) < 0 ? 0.06 : lG.at(idx);
+        lG.set(new Array(Math.min(1, curL + gb * 0.82)), idx);
+        rG.set(new Array(Math.max(rG.at(idx), gb * 0.9)), idx);
       }
     }
   }
 
-  const gl = [];
+  const gl = new Array();
   for (let y = 0; y < ROWS; y++) {
     const il = lRows.has(y), ph = il ? L_TXT : B_TXT, off = (y * 3) % ph.length;
     for (let x = 0; x < COLS; x++) {
       const idx = y * COLS + x;
-      let l = lG[idx];
+      let l = lG.at(idx);
       if (l < 0) continue;
       if (il && l > 0.15) l = Math.min(1, l + 0.14);
-      const ch = ph[(x + off) % ph.length];
+      const ch = ph.charAt((x + off) % ph.length);
       const px = (x + 0.5) * cW, py = (y + 0.5) * cH;
       const rC = Math.floor(mix(4, 195, Math.pow(l, 2.2)));
       const gC = Math.floor(mix(18, 242, Math.pow(l, 1.3)));
       const bC = Math.floor(mix(48, 255, Math.pow(l, 0.72)));
       ctx.fillStyle = 'rgb(' + rC + ',' + gC + ',' + bC + ')';
       ctx.fillText(ch, px, py);
-      if (rG[idx] > 0.22) gl.push({ ch: ch, px: px, py: py, rim: rG[idx] });
+      if (rG.at(idx) > 0.22) gl.push({ ch: ch, px: px, py: py, rim: rG.at(idx) });
     }
   }
 
@@ -242,7 +246,7 @@ function loop(ts) {
     ctx.shadowBlur = 13 + beatPulse * 6 + tapGlow * 8;
     for (let p = 0; p < 2; p++) {
       for (let i = 0; i < gl.length; i++) {
-        const g = gl[i];
+        const g = gl.at(i);
         const rGCol = Math.floor(mix(165, 245, g.rim));
         const gGCol = Math.floor(mix(228, 252, g.rim));
         ctx.fillStyle = 'rgb(' + rGCol + ',' + gGCol + ',255)';
@@ -264,7 +268,7 @@ function loop(ts) {
   ctx.restore();
 
   for (let i = rings.length - 1; i >= 0; i--) {
-    const rn = rings[i];
+    const rn = rings.at(i);
     rn.t += 0.03;
     if (rn.t >= 1) { rings.splice(i, 1); continue; }
     ctx.save();
@@ -279,50 +283,52 @@ function loop(ts) {
   }
 
   for (let i = fPetals.length - 1; i >= 0; i--) {
-    const fp = fPetals[i];
+    const fp = fPetals.at(i);
     fp.x += fp.vx; fp.y += fp.vy;
     fp.vx *= 0.95; fp.vy = fp.vy * 0.95 + 0.05;
     fp.r += fp.vr; fp.lf -= fp.dc;
     if (fp.lf <= 0) { fPetals.splice(i, 1); continue; }
     ctx.save();
-Используйте код с осторожностью.
-ctx.translate(fp.x, fp.y);
-ctx.rotate(fp.r);
-ctx.globalAlpha = fp.lf;
-ctx.shadowColor = 'rgba(40,165,255,0.95)';
-ctx.shadowBlur = 8;
-ctx.fillStyle = fp.br ? '#bfeaff' : '#38a8ff';
-if (fp.heart) {
-ctx.font = Math.round(fp.sz * 2) + 'px monospace';
-ctx.fillText('♥', 0, 0);
-} else {
-ctx.beginPath();
-ctx.moveTo(0, -fp.sz);
-ctx.quadraticCurveTo(fp.sz * 0.7, 0, 0, fp.sz);
-ctx.quadraticCurveTo(-fp.sz * 0.7, 0, 0, -fp.sz);
-ctx.fill();
+    ctx.translate(fp.x, fp.y);
+    ctx.rotate(fp.r);
+    ctx.globalAlpha = fp.lf;
+    ctx.shadowColor = 'rgba(40,165,255,0.95)';
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = fp.br ? '#bfeaff' : '#38a8ff';
+    if (fp.heart) {
+      ctx.font = Math.round(fp.sz * 2) + 'px monospace';
+      ctx.fillText('♥', 0, 0);
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(0, -fp.sz);
+      ctx.quadraticCurveTo(fp.sz * 0.7, 0, 0, fp.sz);
+      ctx.quadraticCurveTo(-fp.sz * 0.7, 0, 0, -fp.sz);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (mIdx >= 0) {
+    const ft = MSGS.at(mIdx);
+    if (tChars < ft.length && ts - lType > 45) { tChars++; lType = ts; }
+    ctx.font = 'bold 14px monospace';
+    ctx.shadowColor = 'rgba(35,155,255,0.95)';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = '#e0f4ff';
+    const cur = Math.floor(el * 2.5) % 2 === 0 ? '▍' : '';
+    ctx.fillText(ft.slice(0, tChars) + cur, W * 0.5, H - 56);
+  } else {
+    const ha = 0.4 + 0.25 * Math.sin(el * 2.5);
+    ctx.font = '12px monospace';
+    ctx.fillStyle = 'rgba(165,220,255,' + ha + ')';
+    ctx.fillText('нажми в любое место ✨', W * 0.5, H - 48);
+  }
+  ctx.restore();
+
+  requestAnimationFrame(loop);
 }
-ctx.restore();
-}
-ctx.save();
-ctx.textAlign = 'center';
-ctx.textBaseline = 'middle';
-if (mIdx >= 0) {
-const ft = MSGS[mIdx];
-if (tChars < ft.length && ts - lType > 45) { tChars++; lType = ts; }
-ctx.font = 'bold 14px monospace';
-ctx.shadowColor = 'rgba(35,155,255,0.95)';
-ctx.shadowBlur = 10;
-ctx.fillStyle = '#e0f4ff';
-const cur = Math.floor(el * 2.5) % 2 === 0 ? '▍' : '';
-ctx.fillText(ft.slice(0, tChars) + cur, W * 0.5, H - 56);
-} else {
-const ha = 0.4 + 0.25 * Math.sin(el * 2.5);
-ctx.font = '12px monospace';
-ctx.fillStyle = 'rgba(165,220,255,' + ha + ')';
-ctx.fillText('нажми в любое место ✨', W * 0.5, H - 48);
-}
-ctx.restore();
-requestAnimationFrame(loop);
-}
+
 requestAnimationFrame(loop);
