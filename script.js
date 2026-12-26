@@ -1,41 +1,20 @@
-window.onerror = (m, u, l) => { document.body.innerHTML = '<div style="color:#ff5588;font-family:monospace;padding:20px">' + m + ' (' + l + ')</div>'; };
-
-const MSGS = Array.of('Арина, эта роза никогда не завянет 💙', 'Ты делаешь каждый мой день особенным ✨', 'Безумно сильно люблю тебя, Максим 💙');
-const tg = window.Telegram && window.Telegram.WebApp;
-if (tg) { tg.ready(); tg.expand(); if (tg.disableVerticalSwipes) tg.disableVerticalSwipes(); }
-
-const bgMusic = new Audio('music.mp3');
-bgMusic.loop = true; bgMusic.volume = 0.8;
-let started = false, beatPulse = 0, tapGlow = 0;
-
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const COLS = 50, ROWS = 84, B_TXT = 'для•тебя•', L_TXT = 'я•люблю•тебя•';
 const lRows = new Set(Array.of(20, 21, 31, 32, 51, 52, 62, 63));
 let W = 440, H = 956, dpr = 2;
 
 function resize() {
-  W = Math.min(window.innerWidth || 440, 440); H = window.innerHeight || 956;
+  W = Math.min(window.innerWidth || 440, 440);
+  H = window.innerHeight || 956;
   dpr = Math.min(window.devicePixelRatio || 1, 3);
-  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  cv.width = Math.round(W * dpr);
+  cv.height = Math.round(H * dpr);
 }
-window.addEventListener('resize', resize); resize();
+window.addEventListener('resize', resize);
+resize();
 
 const mix = (a, b, t) => a + (b - a) * t;
 const sm = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
-
-function buzz(s) {
-  const app = window.Telegram && window.Telegram.WebApp;
-  if (app && app.HapticFeedback) app.HapticFeedback.impactOccurred(s);
-}
-
-function startHeartbeat() {
-  const beat = () => {
-    if (document.hidden) return;
-    buzz('heavy'); beatPulse = 1;
-    setTimeout(() => { buzz('medium'); beatPulse = 0.7; }, 170);
-  };
-  beat(); setInterval(beat, 1050);
-}
 
 const fx = Array.of(), rings = Array.of();
 let mIdx = -1, tChars = 0, lType = 0, lastMv = 0;
@@ -49,7 +28,8 @@ function spawn(x, y, n) {
 
 cv.addEventListener('pointerdown', e => {
   const r = cv.getBoundingClientRect(), tx = e.clientX - r.left, ty = e.clientY - r.top;
-  if (!started) { started = true; bgMusic.play().catch(() => {}); startHeartbeat(); }
+  initAudio();
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
   buzz('heavy'); tapGlow = 1; spawn(tx, ty, 26); rings.push({ x: tx, y: ty, t: 0 });
   if (mIdx === -1) { mIdx = 0; tChars = 0; }
   else if (tChars >= MSGS.at(mIdx).length) { mIdx = (mIdx + 1) % MSGS.length; tChars = 0; }
@@ -61,9 +41,9 @@ cv.addEventListener('pointermove', e => {
   const r = cv.getBoundingClientRect(); buzz('light'); spawn(e.clientX - r.left, e.clientY - r.top, 3);
 });
 
-function rosePt(rI, i, k, u, v, bl, t) {
+function rosePt(rI, i, k, u, v, bl, t, kick) {
   const ln = rI / 3;
-  const phi = (6.28318 * i) / k + rI * 2.39996 + t * (0.06 - ln * 0.08) + Math.sin(t * 1.4 + rI + i) * 0.015 * bl;
+  const phi = (6.28318 * i) / k + rI * 2.39996 + t * (0.06 - ln * 0.08) + Math.sin(t * 1.4 + rI + i) * 0.015 * bl + kick * 0.045 * (ln - 0.4);
   const a = mix(0.22 + ln * 0.08, 0.44 + ln * 0.80, bl) - Math.sin(u * 2.76) * (0.20 - ln * 0.05) + Math.pow(Math.max(0, u - 0.65) / 0.35, 2) * (0.16 + 0.22 * bl) * (0.4 + 0.6 * ln);
   const len = (0.50 + ln * 0.54) * mix(0.55, 1, bl), wid = (0.30 + ln * 0.24) * Math.sin(Math.pow(u, 0.68) * 3.14159) * mix(0.55, 1, bl);
   const bowl = (1 - v * v) * 0.06 * (1 - ln * 0.25), rad = u * len;
@@ -78,36 +58,35 @@ let t0 = null;
 function render(ts) {
   if (!t0) t0 = ts;
   const el = (ts - t0) / 1000;
-  tapGlow *= 0.92; beatPulse *= 0.88;
-  const bl = sm(0, 1, el < 2.4 ? el / 2.4 : 1) * (el < 2.4 ? 1 : 0.96 + 0.03 * Math.sin((el - 2.4) * 1.8) + beatPulse * 0.045 + tapGlow * 0.05);
+  updateBeat(ts);
 
+  const bl = sm(0, 1, el < 2.4 ? el / 2.4 : 1) * (el < 2.4 ? 1 : 0.94 + 0.03 * Math.sin((el - 2.4) * 1.8) + beatPulse * 0.14 + tapGlow * 0.07);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  const cW = W / COLS, cH = H / ROWS;
-  ctx.font = 'bold ' + Math.max(9, Math.min(cW * 1.56, cH * 0.93)) + 'px monospace';
+  ctx.font = 'bold ' + Math.max(9, Math.min((W / COLS) * 1.56, (H / ROWS) * 0.93)) + 'px monospace';
   ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
 
-  const ct = Math.cos(0.38), st = Math.sin(0.38), sX = COLS * 0.47, sY = ROWS * 0.31, cx = COLS * 0.5, cy = ROWS * 0.48;
+  const cW = W / COLS, cH = H / ROWS, ct = Math.cos(0.38 - beatPulse * 0.05), st = Math.sin(0.38 - beatPulse * 0.05);
+  const sX = COLS * (0.47 + beatPulse * 0.025), sY = ROWS * (0.31 + beatPulse * 0.015), cx = COLS * 0.5, cy = ROWS * 0.48;
   const list = Array.of();
   for (let l = 0; l < layers.length; l++) {
     const lr = layers.at(l);
-    for (let i = 0; i < lr.k; i++) { const cp = rosePt(lr.rI, i, lr.k, 0.55, 0, bl, el); list.push({ rI: lr.rI, k: lr.k, i: i, zr: cp.y * st + cp.z * ct }); }
+    for (let i = 0; i < lr.k; i++) { const cp = rosePt(lr.rI, i, lr.k, 0.55, 0, bl, el, beatPulse); list.push({ rI: lr.rI, k: lr.k, i: i, zr: cp.y * st + cp.z * ct }); }
   }
   list.sort((a, b) => a.zr - b.zr);
 
   const tot = COLS * ROWS, lG = new Float32Array(tot).fill(-1), rG = new Float32Array(tot), mk = new Uint8Array(tot), cl = Array.of();
   for (let p = 0; p < list.length; p++) {
-    const item = list.at(p), ln = item.rI / 3;
-    mk.fill(0); cl.length = 0;
+    const item = list.at(p), ln = item.rI / 3; mk.fill(0); cl.length = 0;
     for (let iu = 0; iu <= 100; iu++) {
       const u = iu / 100;
       for (let iv = -38; iv <= 38; iv++) {
         const v = iv / 38, ell = u * u * 0.88 + v * v * 0.96; if (ell > 1) continue;
-        const pt = rosePt(item.rI, item.i, item.k, u, v, bl, el);
+        const pt = rosePt(item.rI, item.i, item.k, u, v, bl, el, beatPulse);
         const sx = Math.round(cx + pt.x * sX), sy = Math.round(cy + (pt.y * ct - pt.z * st) * sY);
         if (sx < 0 || sx >= COLS || sy < 0 || sy >= ROWS) continue;
         const idx = sy * COLS + sx; if (mk.at(idx)) continue; mk.fill(1, idx, idx + 1);
         const rim = sm(0.72, 0.95, ell) * sm(0.14, 0.38, u);
-        const l = 0.12 + Math.pow(sm(0.10, 0.90, u), 1.4) * (1 - 0.26 * Math.pow(Math.abs(v), 1.6)) * 0.58 + rim * 0.82 + (1 - ln) * 0.08;
+        const l = 0.12 + Math.pow(sm(0.10, 0.90, u), 1.4) * (1 - 0.26 * Math.pow(Math.abs(v), 1.6)) * 0.58 + rim * (0.82 + beatPulse * 0.25) + (1 - ln) * 0.08;
         cl.push({ sx: sx, sy: sy, idx: idx, l: l, rim: rim });
       }
     }
@@ -122,10 +101,10 @@ function render(ts) {
     for (let c = 0; c < cl.length; c++) { const o = cl.at(c); lG.fill(Math.max(0.04, Math.min(1, o.l)), o.idx, o.idx + 1); rG.fill(o.rim, o.idx, o.idx + 1); }
   }
 
-  const pls = 0.88 + 0.12 * Math.sin(el * 2.4) + beatPulse * 0.35 + tapGlow * 0.3, cR = 4.6 * bl * pls, cY = cy - 0.8;
+  const pls = 0.88 + 0.12 * Math.sin(el * 2.4) + beatPulse * 0.55 + tapGlow * 0.3, cR = 4.6 * bl * pls, cY = cy - 0.8;
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
     const d = Math.hypot(x - cx, (y - cY) / 0.72);
-    if (d <= cR) { const idx = y * COLS + x, gb = Math.pow(1 - d / Math.max(0.1, cR), 1.8), curL = lG.at(idx) < 0 ? 0.06 : lG.at(idx); lG.fill(Math.min(1, curL + gb * 0.82), idx, idx + 1); rG.fill(Math.max(rG.at(idx), gb * 0.9), idx, idx + 1); }
+    if (d <= cR) { const idx = y * COLS + x, gb = Math.pow(1 - d / Math.max(0.1, cR), 1.8), curL = lG.at(idx) < 0 ? 0.06 : lG.at(idx); lG.fill(Math.min(1, curL + gb * 0.85), idx, idx + 1); rG.fill(Math.max(rG.at(idx), gb * 0.92), idx, idx + 1); }
   }
 
   const gl = Array.of();
@@ -139,7 +118,7 @@ function render(ts) {
     }
   }
   if (gl.length) {
-    ctx.save(); ctx.shadowColor = 'rgba(30, 165, 255, 1)'; ctx.shadowBlur = 13 + beatPulse * 6 + tapGlow * 8;
+    ctx.save(); ctx.shadowColor = 'rgba(30, 165, 255, 1)'; ctx.shadowBlur = 13 + beatPulse * 12 + tapGlow * 8;
     for (let p = 0; p < 2; p++) for (let i = 0; i < gl.length; i++) { const g = gl.at(i); ctx.fillStyle = 'rgb(' + Math.floor(mix(165, 245, g.rim)) + ',' + Math.floor(mix(228, 252, g.rim)) + ',255)'; ctx.fillText(g.ch, g.px, g.py); }
     ctx.restore();
   }
