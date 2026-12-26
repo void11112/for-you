@@ -1,6 +1,6 @@
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const COLS = 50, ROWS = 84, B_TXT = 'для•тебя•', L_TXT = 'я•люблю•тебя•';
-const lRows = new Set(Array.of(20, 21, 31, 32, 51, 52, 62, 63));
+const lRows = new Set(Array.of(58, 59, 64, 65, 71, 72));
 let W = 440, H = 956, dpr = 2;
 
 function getMsg(idx) {
@@ -71,11 +71,12 @@ function render(ts) {
 
   if (typeof drawAsciiBg === 'function') drawAsciiBg(ctx, W, H, el, beatPulse);
 
-  ctx.font = 'bold ' + Math.max(9, Math.min((W / COLS) * 1.56, (H / ROWS) * 0.93)) + 'px monospace';
+  ctx.font = 'bold ' + Math.max(8, Math.min((W / COLS) * 1.48, (H / ROWS) * 0.88)) + 'px monospace';
   ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
 
+  // Маленькая роза в самом низу экрана (cy = 0.77, масштаб 0.25 / 0.16)
   const cW = W / COLS, cH = H / ROWS, ct = Math.cos(0.38 - beatPulse * 0.05), st = Math.sin(0.38 - beatPulse * 0.05);
-  const sX = COLS * (0.33 + beatPulse * 0.02), sY = ROWS * (0.22 + beatPulse * 0.012), cx = COLS * 0.5, cy = ROWS * 0.69;
+  const sX = COLS * (0.25 + beatPulse * 0.015), sY = ROWS * (0.16 + beatPulse * 0.01), cx = COLS * 0.5, cy = ROWS * 0.77;
   const list = Array.of();
   for (let l = 0; l < layers.length; l++) {
     const lr = layers.at(l);
@@ -86,31 +87,31 @@ function render(ts) {
   const tot = COLS * ROWS, lG = new Float32Array(tot).fill(-1), rG = new Float32Array(tot), mk = new Uint8Array(tot), cl = Array.of();
   for (let p = 0; p < list.length; p++) {
     const item = list.at(p), ln = item.rI / 3; mk.fill(0); cl.length = 0;
-    for (let iu = 0; iu <= 100; iu++) {
-      const u = iu / 100;
-      for (let iv = -38; iv <= 38; iv++) {
-        const v = iv / 38, ell = u * u * 0.88 + v * v * 0.96; if (ell > 1) continue;
+    for (let iu = 0; iu <= 95; iu++) {
+      const u = iu / 95;
+      for (let iv = -36; iv <= 36; iv++) {
+        const v = iv / 36, ell = u * u * 0.88 + v * v * 0.96; if (ell > 1) continue;
         const pt = rosePt(item.rI, item.i, item.k, u, v, bl, el, beatPulse);
         const sx = Math.round(cx + pt.x * sX), sy = Math.round(cy + (pt.y * ct - pt.z * st) * sY);
         if (sx < 0 || sx >= COLS || sy < 0 || sy >= ROWS) continue;
         const idx = sy * COLS + sx; if (mk.at(idx)) continue; mk.fill(1, idx, idx + 1);
-        const rim = sm(0.72, 0.95, ell) * sm(0.14, 0.38, u);
-        const l = 0.12 + Math.pow(sm(0.10, 0.90, u), 1.4) * (1 - 0.26 * Math.pow(Math.abs(v), 1.6)) * 0.58 + rim * (0.82 + beatPulse * 0.25) + (1 - ln) * 0.08;
+        const rim = sm(0.70, 0.95, ell) * sm(0.14, 0.38, u);
+        const l = 0.14 + Math.pow(sm(0.10, 0.90, u), 1.4) * (1 - 0.26 * Math.pow(Math.abs(v), 1.6)) * 0.58 + rim * (0.85 + beatPulse * 0.25) + (1 - ln) * 0.08;
         cl.push({ sx: sx, sy: sy, idx: idx, l: l, rim: rim });
       }
     }
     for (let c = 0; c < cl.length; c++) {
       const cell = cl.at(c);
-      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
         const nx = cell.sx + dx, ny = cell.sy + dy; if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
         const ni = ny * COLS + nx;
-        if (!mk.at(ni) && lG.at(ni) > 0) { const d = Math.hypot(dx, dy); if (d <= 3.5) { const sh = sm(0.5, 3.5, d); lG.fill(lG.at(ni) * (0.02 + 0.98 * sh), ni, ni + 1); rG.fill(rG.at(ni) * sh * 0.4, ni, ni + 1); } }
+        if (!mk.at(ni) && lG.at(ni) > 0) { const d = Math.hypot(dx, dy); if (d <= 2.5) { const sh = sm(0.4, 2.5, d); lG.fill(lG.at(ni) * (0.02 + 0.98 * sh), ni, ni + 1); rG.fill(rG.at(ni) * sh * 0.4, ni, ni + 1); } }
       }
     }
     for (let c = 0; c < cl.length; c++) { const o = cl.at(c); lG.fill(Math.max(0.04, Math.min(1, o.l)), o.idx, o.idx + 1); rG.fill(o.rim, o.idx, o.idx + 1); }
   }
 
-  const pls = 0.88 + 0.12 * Math.sin(el * 2.4) + beatPulse * 0.55 + tapGlow * 0.3, cR = 4.6 * bl * pls, cY = cy - 0.8;
+  const pls = 0.88 + 0.12 * Math.sin(el * 2.4) + beatPulse * 0.5 + tapGlow * 0.3, cR = 2.5 * bl * pls, cY = cy - 0.4;
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
     const d = Math.hypot(x - cx, (y - cY) / 0.72);
     if (d <= cR) { const idx = y * COLS + x, gb = Math.pow(1 - d / Math.max(0.1, cR), 1.8), curL = lG.at(idx) < 0 ? 0.06 : lG.at(idx); lG.fill(Math.min(1, curL + gb * 0.85), idx, idx + 1); rG.fill(Math.max(rG.at(idx), gb * 0.92), idx, idx + 1); }
@@ -130,7 +131,7 @@ function render(ts) {
     }
   }
   if (gl.length) {
-    ctx.save(); ctx.shadowColor = 'rgba(65, 235, 220, 1)'; ctx.shadowBlur = 14 + beatPulse * 12 + tapGlow * 8;
+    ctx.save(); ctx.shadowColor = 'rgba(65, 235, 220, 1)'; ctx.shadowBlur = 12 + beatPulse * 10 + tapGlow * 8;
     for (let p = 0; p < 2; p++) for (let i = 0; i < gl.length; i++) { const g = gl.at(i); ctx.fillStyle = 'rgb(' + Math.floor(mix(145, 235, g.rim)) + ',255,' + Math.floor(mix(235, 255, g.rim)) + ')'; ctx.fillText(g.ch, g.px, g.py); }
     ctx.restore();
   }
@@ -153,10 +154,10 @@ function render(ts) {
   if (mIdx >= 0) {
     const ft = getMsg(mIdx); if (tChars < ft.length && ts - lType > 40) { tChars++; lType = ts; }
     ctx.font = 'bold 14px monospace'; ctx.shadowColor = 'rgba(65,235,220,0.95)'; ctx.shadowBlur = 10; ctx.fillStyle = '#e4fffc';
-    ctx.fillText(ft.slice(0, tChars) + (Math.floor(el * 2.5) % 2 === 0 ? '▍' : ''), W * 0.5, H - 56);
+    ctx.fillText(ft.slice(0, tChars) + (Math.floor(el * 2.5) % 2 === 0 ? '▍' : ''), W * 0.5, H - 36);
   } else {
     ctx.font = '12px monospace'; ctx.fillStyle = 'rgba(155,235,230,' + (0.4 + 0.25 * Math.sin(el * 2.5)) + ')';
-    ctx.fillText('нажми в любое место ✨', W * 0.5, H - 48);
+    ctx.fillText('нажми в любое место ✨', W * 0.5, H - 32);
   }
   ctx.restore();
 
