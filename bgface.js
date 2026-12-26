@@ -97,7 +97,6 @@ function drawAsciiBg(ctx, W, H, el, beat) {
         : 'rgba(220, 125, 50, ' + alpha.toFixed(3) + ')';
       ctx.fillText(ch, px, py);
 
-      // Блум собирается только в момент удара кика или 808-баса
       if (kick > 0.08) {
         const ed = bgEdge.at(idx);
         if (ed > 0.2) {
@@ -107,7 +106,6 @@ function drawAsciiBg(ctx, W, H, el, beat) {
     }
   }
 
-  // Яркое неоновое свечение строго по контуру силуэта в момент бита
   if (kick > 0.08 && edgeList.length) {
     ctx.save();
     ctx.shadowColor = 'rgba(255, 185, 55, 1)';
