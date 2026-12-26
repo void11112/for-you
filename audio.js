@@ -17,7 +17,6 @@ function buzz(s) {
   if (app && app.HapticFeedback) app.HapticFeedback.impactOccurred(s);
 }
 
-// Фоновая загрузка звуковой волны трека для точного попадания в каждый реальный удар баса/клэпа
 fetch('music.mp3')
   .then(r => r.arrayBuffer())
   .then(buf => {
@@ -46,7 +45,6 @@ function updateBeat(ts) {
   if (!started || bgMusic.paused || document.hidden) return;
   const t = bgMusic.currentTime;
 
-  // Реальный анализ звуковой волны в текущей секунде трека
   if (pcmData) {
     const center = Math.floor(t * sampleRate);
     const win = 512;
@@ -60,7 +58,6 @@ function updateBeat(ts) {
       const delta = rms - prevEnergy;
       prevEnergy = prevEnergy * 0.72 + rms * 0.28;
 
-      // Срабатывает только на резких скачках громкости (удар 808-бочки или клэпа), без маятника
       if (delta > 0.042 && rms > 0.11 && ts - lastHit > 155) {
         lastHit = ts;
         const power = Math.min(1.3, delta * 11 + rms * 0.8);

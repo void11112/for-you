@@ -28,7 +28,7 @@ let mIdx = -1, tChars = 0, lType = 0, lastMv = 0;
 function spawn(x, y, n) {
   for (let i = 0; i < n; i++) {
     const a = Math.random() * 6.283, sp = 1.8 + Math.random() * 5;
-    fx.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.15, sz: 5 + Math.random() * 5, lf: 1, dc: 0.011, lt: Math.random() > 0.4, ht: Math.random() > 0.72 });
+    fx.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.15, sz: 5 + Math.random() * 5, lf: 1, dc: 0.011, lt: Math.random() > 0.45, ht: Math.random() > 0.72 });
   }
 }
 
@@ -64,10 +64,13 @@ let t0 = null;
 function render(ts) {
   if (!t0) t0 = ts;
   const el = (ts - t0) / 1000;
-  updateBeat();
+  updateBeat(ts);
 
   const bl = sm(0, 1, el < 2.4 ? el / 2.4 : 1) * (el < 2.4 ? 1 : 0.94 + 0.03 * Math.sin((el - 2.4) * 1.8) + beatPulse * 0.13 + tapGlow * 0.07);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#03040a'; ctx.fillRect(0, 0, W, H);
+
+  if (typeof drawAsciiBg === 'function') drawAsciiBg(ctx, W, H, el, beatPulse);
+
   ctx.font = 'bold ' + Math.max(9, Math.min((W / COLS) * 1.56, (H / ROWS) * 0.93)) + 'px monospace';
   ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
 
@@ -119,25 +122,28 @@ function render(ts) {
     for (let x = 0; x < COLS; x++) {
       const idx = y * COLS + x; let l = lG.at(idx); if (l < 0) continue; if (il && l > 0.15) l = Math.min(1, l + 0.14);
       const ch = ph.charAt((x + off) % ph.length), px = (x + 0.5) * cW, py = (y + 0.5) * cH;
-      ctx.fillStyle = 'rgb(' + Math.floor(mix(4, 195, Math.pow(l, 2.2))) + ',' + Math.floor(mix(18, 242, Math.pow(l, 1.3))) + ',' + Math.floor(mix(48, 255, Math.pow(l, 0.72))) + ')';
+      const rC = Math.floor(mix(28, 155, Math.pow(l, 2.0)));
+      const gC = Math.floor(mix(16, 250, Math.pow(l, 1.15)));
+      const bC = Math.floor(mix(68, 240, Math.pow(l, 0.72)));
+      ctx.fillStyle = 'rgb(' + rC + ',' + gC + ',' + bC + ')';
       ctx.fillText(ch, px, py); if (rG.at(idx) > 0.22) gl.push({ ch: ch, px: px, py: py, rim: rG.at(idx) });
     }
   }
   if (gl.length) {
-    ctx.save(); ctx.shadowColor = 'rgba(30, 165, 255, 1)'; ctx.shadowBlur = 13 + beatPulse * 12 + tapGlow * 8;
-    for (let p = 0; p < 2; p++) for (let i = 0; i < gl.length; i++) { const g = gl.at(i); ctx.fillStyle = 'rgb(' + Math.floor(mix(165, 245, g.rim)) + ',' + Math.floor(mix(228, 252, g.rim)) + ',255)'; ctx.fillText(g.ch, g.px, g.py); }
+    ctx.save(); ctx.shadowColor = 'rgba(65, 235, 220, 1)'; ctx.shadowBlur = 14 + beatPulse * 12 + tapGlow * 8;
+    for (let p = 0; p < 2; p++) for (let i = 0; i < gl.length; i++) { const g = gl.at(i); ctx.fillStyle = 'rgb(' + Math.floor(mix(145, 235, g.rim)) + ',255,' + Math.floor(mix(235, 255, g.rim)) + ')'; ctx.fillText(g.ch, g.px, g.py); }
     ctx.restore();
   }
 
   for (let i = rings.length - 1; i >= 0; i--) {
     const rn = rings.at(i); rn.t += 0.03; if (rn.t >= 1) { rings.splice(i, 1); continue; }
-    ctx.save(); ctx.beginPath(); ctx.arc(rn.x, rn.y, rn.t * 85, 0, 6.283); ctx.strokeStyle = 'rgba(110,205,255,' + ((1 - rn.t) * 0.85) + ')'; ctx.shadowColor = 'rgba(35,155,255,1)'; ctx.shadowBlur = 10; ctx.lineWidth = 2 * (1 - rn.t); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.arc(rn.x, rn.y, rn.t * 85, 0, 6.283); ctx.strokeStyle = 'rgba(120,245,230,' + ((1 - rn.t) * 0.85) + ')'; ctx.shadowColor = 'rgba(135,110,255,1)'; ctx.shadowBlur = 11; ctx.lineWidth = 2 * (1 - rn.t); ctx.stroke(); ctx.restore();
   }
 
   for (let i = fx.length - 1; i >= 0; i--) {
     const fp = fx.at(i); fp.x += fp.vx; fp.y += fp.vy; fp.vx *= 0.95; fp.vy = fp.vy * 0.95 + 0.05; fp.r += fp.vr; fp.lf -= fp.dc;
     if (fp.lf <= 0) { fx.splice(i, 1); continue; }
-    ctx.save(); ctx.translate(fp.x, fp.y); ctx.rotate(fp.r); ctx.globalAlpha = fp.lf; ctx.shadowColor = 'rgba(40,165,255,0.95)'; ctx.shadowBlur = 8; ctx.fillStyle = fp.lt ? '#bfeaff' : '#38a8ff';
+    ctx.save(); ctx.translate(fp.x, fp.y); ctx.rotate(fp.r); ctx.globalAlpha = fp.lf; ctx.shadowColor = fp.lt ? 'rgba(65,235,220,0.95)' : 'rgba(145,115,255,0.95)'; ctx.shadowBlur = 8; ctx.fillStyle = fp.lt ? '#8cf5ea' : '#9c82ff';
     if (fp.ht) { ctx.font = Math.round(fp.sz * 2) + 'px monospace'; ctx.fillText('♥', 0, 0); }
     else { ctx.beginPath(); ctx.moveTo(0, -fp.sz); ctx.quadraticCurveTo(fp.sz * 0.7, 0, 0, fp.sz); ctx.quadraticCurveTo(-fp.sz * 0.7, 0, 0, -fp.sz); ctx.fill(); }
     ctx.restore();
@@ -145,16 +151,16 @@ function render(ts) {
 
   ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (mIdx >= 0) {
-    const ft = getMsg(mIdx);
-    if (tChars < ft.length && ts - lType > 40) { tChars++; lType = ts; }
-    ctx.font = 'bold 14px monospace'; ctx.shadowColor = 'rgba(35,155,255,0.95)'; ctx.shadowBlur = 10; ctx.fillStyle = '#e0f4ff';
+    const ft = getMsg(mIdx); if (tChars < ft.length && ts - lType > 40) { tChars++; lType = ts; }
+    ctx.font = 'bold 14px monospace'; ctx.shadowColor = 'rgba(65,235,220,0.95)'; ctx.shadowBlur = 10; ctx.fillStyle = '#e4fffc';
     ctx.fillText(ft.slice(0, tChars) + (Math.floor(el * 2.5) % 2 === 0 ? '▍' : ''), W * 0.5, H - 56);
   } else {
-    ctx.font = '12px monospace'; ctx.fillStyle = 'rgba(165,220,255,' + (0.4 + 0.25 * Math.sin(el * 2.5)) + ')';
+    ctx.font = '12px monospace'; ctx.fillStyle = 'rgba(155,235,230,' + (0.4 + 0.25 * Math.sin(el * 2.5)) + ')';
     ctx.fillText('нажми в любое место ✨', W * 0.5, H - 48);
   }
   ctx.restore();
+
+  if (typeof drawRain === 'function') drawRain(ctx, W, H, beatPulse);
   requestAnimationFrame(render);
 }
 requestAnimationFrame(render);
-
