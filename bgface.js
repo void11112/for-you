@@ -117,7 +117,7 @@ function drawAsciiBg(ctx, W, H, el, beat) {
         const g = edgeList.at(i);
         const a = Math.min(1, g.ed * edgeAlpha);
         if (a < 0.05) continue;
-        ctx.fillStyle = 'rgba(255, 230, 155, ' + a.toFixed(3) + ')';
+                ctx.fillStyle = 'rgba(255, 230, 155, ' + a.toFixed(3) + ')';
         ctx.fillText(g.ch, g.px, g.py);
       }
     }
@@ -126,3 +126,4 @@ function drawAsciiBg(ctx, W, H, el, beat) {
 
   ctx.restore();
 }
+

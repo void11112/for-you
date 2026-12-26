@@ -1,3 +1,7 @@
+window.onerror = (m, u, l) => {
+  document.body.innerHTML = '<div style="color:#ffb84d;font-family:monospace;padding:20px;font-size:14px">Ошибка в ' + u.split('/').pop() + ' (стр. ' + l + '): ' + m + '</div>';
+};
+
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) {
   tg.ready();
@@ -56,7 +60,6 @@ function updateBeat(ts) {
   const t = bgMusic.currentTime;
   const now = ts || performance.now();
 
-  // 1. Прямая бочка (кики 128 BPM) в припевах и долгих дропах
   let dropStart = -1;
   if (t >= 66.2 && t <= 99.0) dropStart = 66.2;
   else if (t >= 133.2 && t <= 167.5) dropStart = 133.2;
@@ -75,7 +78,6 @@ function updateBeat(ts) {
     lastKickIdx = -1;
   }
 
-  // 2. Детектор живых ударов 808-баса и клэпов по звуковой волне трека
   if (pcmData) {
     const center = Math.floor(t * sampleRate);
     const win = 512;
@@ -89,7 +91,6 @@ function updateBeat(ts) {
       const delta = rms - prevEnergy;
       prevEnergy = prevEnergy * 0.68 + rms * 0.32;
 
-      // Срабатывает на резких скачках 808-баса и снэйров между ударами бочки или в куплетах
       if (delta > 0.036 && rms > 0.11 && now - lastHit > 145) {
         lastHit = now;
         const power = Math.min(1.25, delta * 12 + rms * 0.8);
