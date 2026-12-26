@@ -60,7 +60,7 @@ cv.addEventListener("pointermove",e=>{
   const rect=cv.getBoundingClientRect();buzz(false);burstAt(e.clientX-rect.left,e.clientY-rect.top,3);
 });
 
-const roseLayers=[{rI:3,k:8},{rI:2,k:7},{rI:1,k:6},{rI:0,k:4}];
+const rLayers=[{rI:3,k:8},{rI:2,k:7},{rI:1,k:6},{rI:0,k:4}];
 let sT=null;
 
 function loop(ts){
@@ -75,8 +75,8 @@ function loop(ts){
 
   const ct=Math.cos(.58),st=Math.sin(.58),sX=COLS*.47,sY=ROWS*.34,cx=COLS*.5,cy=ROWS*.48;
   const ptl=[];
-  for(let l=0;l<roseLayers.length;l++){
-    const{rI,k}=roseLayers[l];
+  for(let l=0;l<rLayers.length;l++){
+    const{rI,k}=rLayers[l];
     for(let i=0;i<k;i++){const cp=rose3D(rI,i,k,.55,0,bl,el);ptl.push({rI,k,i,zr:cp[1]*st+cp[2]*ct});}
   }
   ptl.sort((a,b)=>a.zr-b.zr);
