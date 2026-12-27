@@ -1,21 +1,70 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Для тебя</title>
-  <link rel="stylesheet" href="style.css?v=170">
-  <script>
-    const tgScript = document.createElement('script');
-    tgScript.src = 'https://telegram.org' + '/js/telegram-web-app.js';
-    document.head.appendChild(tgScript);
-  </script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Для тебя ✨</title>
+  <script src="https://telegram.org"></script>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <canvas id="c"></canvas>
-  <script src="audio.js?v=170"></script>
-  <script src="bgface.js?v=170"></script>
-  <script src="rain.js?v=170"></script>
-  <script src="script.js?v=170"></script>
+  <canvas id="bgCanvas"></canvas>
+
+  <main class="app">
+    <!-- 1. Плеер "Трек дня" -->
+    <header class="glass player-card">
+      <button id="playBtn" class="play-btn" aria-label="Играть / Пауза">▶</button>
+      <div class="track-info">
+        <div class="track-top">
+          <span id="trackBadge" class="badge">Трек дня</span>
+          <div class="track-nav">
+            <button id="prevTrackBtn" class="nav-btn" title="Предыдущий">‹</button>
+            <button id="nextTrackBtn" class="nav-btn" title="Следующий">›</button>
+          </div>
+        </div>
+        <div id="trackTitle" class="track-title">Загрузка трека...</div>
+        <div id="trackNote" class="track-note">Нажми ▶ чтобы включить атмосферу</div>
+      </div>
+    </header>
+
+    <!-- 2. Ежедневный вопрос "Как ты?" -->
+    <section id="moodCard" class="glass mood-card hidden">
+      <div id="moodQuestion" class="mood-question"></div>
+      <div id="moodOptions" class="mood-options"></div>
+      <div id="moodReply" class="mood-reply hidden"></div>
+    </section>
+
+    <!-- 3. 4 карточки воспоминаний (28 - 31 декабря) -->
+    <section class="advent-section">
+      <div class="section-label">Предновогодние воспоминания</div>
+      <div id="cardsGrid" class="cards-grid"></div>
+    </section>
+
+    <!-- 4. Главная капсула 2027 с таймером -->
+    <section class="glass capsule-card">
+      <div class="capsule-label" id="capsuleLabel">До Нового 2027 года</div>
+      <div id="timerDisplay" class="timer-digits">00 : 00 : 00 : 00</div>
+      <div class="progress-track">
+        <div id="progressFill" class="progress-fill"></div>
+      </div>
+      <button id="capsuleBtn" class="capsule-btn locked">🔒 Откроется в 00:00 1 января</button>
+    </section>
+  </main>
+
+  <!-- Окно для писем и воспоминаний -->
+  <div id="modalOverlay" class="modal-overlay hidden">
+    <div class="glass modal-box">
+      <button id="modalClose" class="modal-close">✕</button>
+      <div id="modalDate" class="modal-date"></div>
+      <h2 id="modalTitle" class="modal-title"></h2>
+      <div id="modalText" class="modal-text"></div>
+    </div>
+  </div>
+
+  <!-- Всплывающая подсказка -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
