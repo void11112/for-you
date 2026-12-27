@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Новый год 2027 ✨</title>
   <script src="https://telegram.org"></script>
-  <link rel="stylesheet" href="style.css?v=20" />
+  <link rel="stylesheet" href="style.css?v=25" />
 </head>
 <body>
   <canvas id="bgCanvas"></canvas>
@@ -50,7 +50,7 @@
       <div class="progress-track">
         <div id="progressFill" class="progress-fill"></div>
       </div>
-      <button id="capsuleBtn" class="capsule-btn ready">✨ Открыть капсулу 2027</button>
+      <button id="capsuleBtn" class="capsule-btn locked">🔒 Откроется в 00:00 1 января</button>
     </section>
   </main>
 
@@ -70,7 +70,8 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="config.js?v=20"></script>
+  <script src="config.js?v=25"></script>
+  <script src="music.js?v=25"></script>
   <script>
     (function() {
       var tg = window.Telegram && window.Telegram.WebApp;
@@ -78,80 +79,54 @@
       function buzz(s) { if (tg && tg.HapticFeedback) try { tg.HapticFeedback.impactOccurred(s || 'medium'); } catch (e) {} }
       function toast(m) {
         var el = document.getElementById('toast'); el.textContent = m; el.classList.remove('hidden');
-        clearTimeout(el._t); el._t = setTimeout(function() { el.classList.add('hidden'); }, 2500);
+        clearTimeout(el._t); el._t = setTimeout(function() { el.classList.add('hidden'); }, 2400);
       }
 
-      var cfg = window.APP_CONFIG || {
-        myUsername: '', previewAll: true, targetDate: '2027-01-01T00:00:00+03:00',
-        fallbackTrack: { file: 'music.mp3', cover: 'cover28.png', title: 'Домино', note: 'Включи звук ✨' },
-        dailyTracks: [{ date: '2026-12-28', label: 'Трек дня', file: 'music28.mp3', cover: 'cover28.png', title: 'Домино', note: 'Новый год близко 🎄' }],
-        moodCheck: { question: 'Как твоё настроение? ✨', options: [{ label: 'Супер ✨', reply: 'Ты лучшая 🧡' }] },
-        cards: [], finalCapsule: { dateLabel: '2027', title: 'С Новым годом!', text: 'Люблю тебя!' }
-      };
+      var cfg = window.APP_CONFIG || {};
+      var adminMode = !!cfg.previewAll;
 
-      var testMode = !!cfg.previewAll;
-      var audio = new Audio(); audio.loop = true; audio.preload = 'auto'; audio.setAttribute('playsinline', '');
-      var isPlaying = false, tIdx = 0;
+      // Кнопка и панель Админки
+      var admBtn = document.createElement('button');
+      admBtn.textContent = '⚙️ Админка';
+      admBtn.style.cssText = 'position:fixed;bottom:10px;right:12px;z-index:99;background:rgba(255,209,102,0.18);border:1px solid #ffd166;color:#ffe8a3;font-size:11px;padding:5px 10px;border-radius:12px;cursor:pointer';
+      if (cfg.adminBtn === false) admBtn.style.display = 'none';
+      document.body.appendChild(admBtn);
+
+      admBtn.onclick = function() {
+        adminMode = !adminMode;
+        if (window.APP_CONFIG) window.APP_CONFIG.previewAll = adminMode;
+        buzz('heavy');
+        admBtn.textContent = adminMode ? '🔓 Админка: ВСЁ ОТКРЫТО' : '⚙️ Админка: ПО ДАТАМ';
+        toast(adminMode ? 'Режим проверки: все дни и капсула открыты ✨' : 'Включён строгий режим по времени Минска 🔒');
+        renderCards(); tick();
+        if (adminMode) showMood();
+      };
 
       function minskDate() {
         var n = new Date(), m = new Date(n.getTime() + (n.getTimezoneOffset() + 180) * 60000);
         return m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0') + '-' + String(m.getDate()).padStart(2, '0');
       }
-      function getTracks() {
-        if (testMode) return cfg.dailyTracks;
-        var td = minskDate(), l = cfg.dailyTracks.filter(function(t) { return t.date <= td; });
-        return l.length ? l : [cfg.fallbackTrack];
-      }
-      function setPlayUI(st) {
-        isPlaying = st; document.getElementById('playIcon').textContent = st ? '❚❚' : '▶';
-        document.getElementById('vinylDisc').classList.toggle('spinning', st);
-      }
-      function playNow() {
-        var p = audio.play();
-        if (p) p.then(function() { setPlayUI(true); }).catch(function() {
-          if (audio.src.indexOf(cfg.fallbackTrack.file) === -1) {
-            audio.src = './' + cfg.fallbackTrack.file; audio.play().then(function() { setPlayUI(true); }).catch(function() { toast('Нажми ещё раз ▶ 🎵'); });
-          } else toast('Нажми ещё раз ▶ 🎵');
-        });
-      }
-      function loadTrack(idx, auto) {
-        var list = getTracks(); tIdx = Math.max(0, Math.min(list.length - 1, idx));
-        var tr = list[tIdx];
-        document.getElementById('trackBadge').textContent = tr.label || 'Трек дня';
-        document.getElementById('trackTitle').textContent = tr.title;
-        document.getElementById('trackNote').textContent = tr.note;
-        document.getElementById('prevTrackBtn').disabled = tIdx <= 0;
-        document.getElementById('nextTrackBtn').disabled = tIdx >= list.length - 1;
-        var cov = document.getElementById('vinylCover');
-        if (tr.cover) { cov.src = './' + tr.cover; cov.classList.remove('hidden'); cov.onerror = function() { cov.classList.add('hidden'); }; }
-        else cov.classList.add('hidden');
-        audio.pause(); audio.src = './' + tr.file;
-        audio.onerror = function() { if (audio.src.indexOf(cfg.fallbackTrack.file) === -1) { audio.src = './' + cfg.fallbackTrack.file; if (auto) playNow(); } };
-        if (auto) playNow();
-      }
-      document.getElementById('playBtn').onclick = function() { buzz('heavy'); if (audio.paused) playNow(); else { audio.pause(); setPlayUI(false); } };
-      document.getElementById('prevTrackBtn').onclick = function() { if (tIdx > 0) { buzz('medium'); loadTrack(tIdx - 1, true); } };
-      document.getElementById('nextTrackBtn').onclick = function() { if (tIdx < getTracks().length - 1) { buzz('medium'); loadTrack(tIdx + 1, true); } };
-      loadTrack(testMode ? 0 : getTracks().length - 1, false);
 
-      // Опрос настроения
-      (function() {
-        var k = 'mood_' + minskDate(); if (localStorage.getItem(k) && !testMode) return;
+      function showMood() {
+        if (!cfg.moodCheck) return;
+        var k = 'mood_' + minskDate();
+        if (localStorage.getItem(k) && !adminMode) return;
         var card = document.getElementById('moodCard'), optEl = document.getElementById('moodOptions'), repEl = document.getElementById('moodReply');
         document.getElementById('moodQuestion').textContent = cfg.moodCheck.question;
-        card.classList.remove('hidden');
+        optEl.innerHTML = ''; repEl.classList.add('hidden'); optEl.classList.remove('hidden');
+        card.classList.remove('hidden'); card.style.opacity = '1';
         cfg.moodCheck.options.forEach(function(o) {
           var b = document.createElement('button'); b.className = 'mood-btn'; b.textContent = o.label;
           b.onclick = function() {
             buzz('medium'); localStorage.setItem(k, o.label); optEl.classList.add('hidden');
             repEl.textContent = o.reply; repEl.classList.remove('hidden');
-            setTimeout(function() { card.style.opacity = '0'; setTimeout(function() { card.classList.add('hidden'); }, 400); }, 3200);
+            setTimeout(function() { card.style.opacity = '0'; setTimeout(function() { card.classList.add('hidden'); }, 400); }, 3000);
           };
           optEl.appendChild(b);
         });
-      })();
+      }
+      showMood();
 
-      // Модальное окно и ответы
       var modal = document.getElementById('modalOverlay'), tTimer = null, actId = '', actLbl = '';
       function openModal(id, d, t, txt, q) {
         clearInterval(tTimer); actId = id; actLbl = d;
@@ -161,7 +136,7 @@
         if (q) { rBox.classList.remove('hidden'); document.getElementById('modalQuestion').textContent = q; document.getElementById('modalInput').value = localStorage.getItem('ans_' + id) || ''; }
         else rBox.classList.add('hidden');
         var i = 0;
-        tTimer = setInterval(function() { i++; m.textContent = txt.slice(0, i); if (i >= txt.length) clearInterval(tTimer); }, 22);
+        tTimer = setInterval(function() { i++; m.textContent = txt.slice(0, i); if (i >= txt.length) clearInterval(tTimer); }, 20);
       }
       document.getElementById('modalClose').onclick = function() { buzz('light'); clearInterval(tTimer); modal.classList.add('hidden'); };
       document.getElementById('modalSendBtn').onclick = function() {
@@ -170,87 +145,84 @@
         buzz('heavy'); localStorage.setItem('ans_' + actId, val);
         var msg = '💌 Ответ (' + actLbl + '):\n' + val;
         if (cfg.myUsername && cfg.myUsername.indexOf('впиши') === -1) {
-          var url = 'https://' + 't.me/' + cfg.myUsername + '?text=' + encodeURIComponent(msg);
-          if (tg && tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
+          var u = 'https://' + 't.me/' + cfg.myUsername + '?text=' + encodeURIComponent(msg);
+          if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else window.open(u, '_blank');
         } else toast('Ответ сохранён 🧡');
       };
 
-      // Карточки адвента
       function renderCards() {
         var grid = document.getElementById('cardsGrid'); grid.innerHTML = ''; var now = Date.now();
-        cfg.cards.forEach(function(c) {
+        (cfg.cards || new Array()).forEach(function(c) {
+          var ok = adminMode || now >= new Date(c.unlockDate).getTime();
+          var op = localStorage.getItem('op_' + c.id) === '1';
+          var d = document.createElement('div'); d.className = 'day-card ' + (ok ? (op ? 'opened' : 'unlocked') : 'locked');
+          var ic = document.createElement('div'); ic.className = 'card-icon'; ic.textContent = ok ? (op ? '🎄' : '🎁') : '🔒';
+          var dt = document.createElement('div'); dt.className = 'card-date'; dt.textContent = c.dateLabel.replace(' декабря', ' дек');
+          var sb = document.createElement('div'); sb.className = 'card-sub'; sb.textContent = ok ? 'Открыть' : '00:00';
+          d.appendChild(ic); d.appendChild(dt); d.appendChild(sb);
+          d.onclick = function() {
+            if (!ok) { buzz('light'); toast('Откроется ' + c.dateLabel + ' в 00:00 ✨'); return; }
+            buzz('medium'); localStorage.setItem('op_' + c.id, '1'); renderCards(); openModal(c.id, c.dateLabel, c.title, c.text, c.question);
+          };
+          grid.appendChild(d);
+        });
+      }
+      renderCards();
+
+      var targetTs = new Date(cfg.targetDate || '2027-01-01T00:00:00+03:00').getTime();
+      var startTs = new Date('2026-12-27T00:00:00+03:00').getTime();
+      function tick() {
+        var now = Date.now(), diff = targetTs - now, ready = diff <= 0;
+        var pct = ready ? 100 : Math.max(0, Math.min(100, ((now - startTs) / (targetTs - startTs)) * 100));
+        document.getElementById('progressFill').style.width = pct.toFixed(1) + '%';
+        var btn = document.getElementById('capsuleBtn'), el = document.getElementById('timerDisplay');
+        if (ready) {
+          document.getElementById('capsuleLabel').textContent = 'С Новым 2027 годом! 🎆';
+          el.textContent = '00 : 00 : 00 : 00'; btn.className = 'capsule-btn ready'; btn.textContent = '🎁 Открыть новогоднюю капсулу';
+          return;
+        }
+        var d = Math.floor(diff / 86400000), h = Math.floor((diff % 86400000) / 3600000), m = Math.floor((diff % 3600000) / 60000), s = Math.floor((diff % 60000) / 1000);
 Используйте код с осторожностью.
-var ok = testMode || now >= new Date(c.unlockDate).getTime(), op = localStorage.getItem('op_' + c.id) === '1';
-var d = document.createElement('div'); d.className = 'day-card ' + (ok ? (op ? 'opened' : 'unlocked') : 'locked');
-d.innerHTML = '' + (ok ? (op ? '🎄' : '🎁') : '🔒') + '' + c.dateLabel.replace(' декабря', ' дек') + '' + (ok ? 'Открыть' : '00:00') + '';
-d.onclick = function() {
-if (!ok) { buzz('light'); toast('Откроется ' + c.dateLabel + ' в 00:00 ✨'); return; }
-buzz('medium'); localStorage.setItem('op_' + c.id, '1'); renderCards(); openModal(c.id, c.dateLabel, c.title, c.text, c.question);
-};
-grid.appendChild(d);
-});
-}
-renderCards();
-// Живой таймер
-var targetTs = new Date(cfg.targetDate).getTime(), startTs = new Date('2026-12-27T00:00:00+03:00').getTime();
-function tick() {
-var now = Date.now(), diff = targetTs - now, ready = diff <= 0;
-var pct = ready ? 100 : Math.max(0, Math.min(100, ((now - startTs) / (targetTs - startTs)) * 100));
-document.getElementById('progressFill').style.width = pct.toFixed(1) + '%';
-var btn = document.getElementById('capsuleBtn'), el = document.getElementById('timerDisplay');
-if (ready) {
-document.getElementById('capsuleLabel').textContent = 'С Новым 2027 годом! 🎆';
-el.textContent = '00 : 00 : 00 : 00'; btn.className = 'capsule-btn ready'; btn.textContent = '🎁 Открыть новогоднюю капсулу';
-return;
-}
-var d = Math.floor(diff / 86400000), h = Math.floor((diff % 86400000) / 3600000), m = Math.floor((diff % 3600000) / 60000), s = Math.floor((diff % 60000) / 1000);
 el.textContent = String(d).padStart(2, '0') + ' : ' + String(h).padStart(2, '0') + ' : ' + String(m).padStart(2, '0') + ' : ' + String(s).padStart(2, '0');
-btn.className = testMode ? 'capsule-btn ready' : 'capsule-btn locked';
-btn.textContent = testMode ? '🎁 Открыть капсулу 2027 (Предпросмотр)' : '🔒 Откроется в 00:00 1 января';
+btn.className = adminMode ? 'capsule-btn ready' : 'capsule-btn locked';
+btn.textContent = adminMode ? '🎁 Открыть капсулу 2027 (Админ)' : '🔒 Откроется в 00:00 1 января';
 }
 setInterval(tick, 250); tick();
 document.getElementById('capsuleBtn').onclick = function() {
-if (!testMode && Date.now() < targetTs) { buzz('light'); toast('Капсула откроется ровно под бой курантов 🥂'); return; }
-buzz('heavy'); openModal('final2027', cfg.finalCapsule.dateLabel, cfg.finalCapsule.title, cfg.finalCapsule.text, cfg.finalCapsule.question);
+if (!adminMode && Date.now() < targetTs) { buzz('light'); toast('Капсула откроется ровно под бой курантов 🥂'); return; }
+buzz('heavy'); var fc = cfg.finalCapsule || {};
+openModal('final2027', fc.dateLabel || '2027', fc.title || 'С Новым годом!', fc.text || '', fc.question);
 };
-// Новогодний фон: гирлянда, снег и золотая волна
-var cv = document.getElementById('bgCanvas'), ctx = cv.getContext('2d'), W = window.innerWidth, H = window.innerHeight, lastB = 0;
+var cv = document.getElementById('bgCanvas'), ctx = cv.getContext('2d'), W = 0, H = 0;
 function rsz() { W = cv.width = window.innerWidth; H = cv.height = window.innerHeight; }
 window.onresize = rsz; rsz();
-var snow = [], lights = [];
+var snow = new Array(), lights = new Array();
 for (var i = 0; i < 45; i++) snow.push({ x: Math.random() * W, y: Math.random() * H, r: 1.2 + Math.random() * 2.5, v: 0.4 + Math.random() * 0.8 });
 for (var j = 0; j < 18; j++) lights.push({ x: Math.random() * W, y: Math.random() * H, r: 28 + Math.random() * 50, p: Math.random() * 6.28, c: j % 3 });
 function draw(ts) {
-var t = ts * 0.001, pulse = 0;
-if (isPlaying && !audio.paused) {
-var beat = ((audio.currentTime || t) * 2.15) % 1;
-if (beat < 0.16 && ts - lastB > 430) { lastB = ts; buzz('light'); }
-pulse = Math.max(0, 1 - beat * 2.5);
-}
+var t = ts * 0.001, mp = window.MusicPulse || { active: false, beat: 0, vocal: 0 };
 var g = ctx.createRadialGradient(W * 0.5, H * 0.35, 10, W * 0.5, H * 0.5, H * 0.9);
-g.addColorStop(0, '#0a221a'); g.addColorStop(1, '#030a08');
-ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-lights.forEach(function(b) {
-var rad = b.r * (1 + Math.sin(t + b.p) * 0.1 + pulse * 0.25);
+g.addColorStop(0, '#0a221a'); g.addColorStop(1, '#030a08'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+for (var k = 0; k < lights.length; k++) {
+var b = lights[k], rad = b.r * (1 + Math.sin(t + b.p) * 0.1 + mp.beat * 0.25);
 var gr = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, rad);
 var col = b.c === 0 ? '255,209,102' : (b.c === 1 ? '230,57,70' : '46,196,182');
-gr.addColorStop(0, 'rgba(' + col + ',' + (0.12 + pulse * 0.08) + ')'); gr.addColorStop(1, 'rgba(' + col + ',0)');
+gr.addColorStop(0, 'rgba(' + col + ',' + (0.12 + mp.beat * 0.08) + ')'); gr.addColorStop(1, 'rgba(' + col + ',0)');
 ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(b.x, b.y, rad, 0, 6.283); ctx.fill();
-});
-ctx.save(); ctx.shadowColor = '#ffd166'; ctx.shadowBlur = 12 + pulse * 14;
-ctx.beginPath();
+}
+ctx.save(); ctx.shadowColor = '#ffd166'; ctx.shadowBlur = 12 + mp.beat * 14; ctx.beginPath();
 for (var s = 0; s <= 60; s++) {
 var r = s / 60, x = r * W, fade = Math.sin(r * 3.14159);
-var y = (H - 135) + Math.sin(r * 9 + t * (isPlaying ? 6 : 2)) * (isPlaying ? (12 + pulse * 22) : 5) * fade;
+var y = (H - 135) + Math.sin(r * 9 + t * (mp.active ? 6 : 2)) * (mp.active ? (12 + mp.vocal * 22) : 5) * fade;
 if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
 }
-ctx.lineWidth = 2.2; ctx.strokeStyle = 'rgba(255,209,102,' + (0.6 + pulse * 0.4) + ')'; ctx.stroke(); ctx.restore();
+ctx.lineWidth = 2.2; ctx.strokeStyle = 'rgba(255,209,102,' + (0.6 + mp.beat * 0.4) + ')'; ctx.stroke(); ctx.restore();
 ctx.fillStyle = 'rgba(255,250,240,0.75)';
-snow.forEach(function(p) {
-p.y += p.v * (1 + pulse * 0.5); p.x += Math.sin(t + p.y * 0.02) * 0.35;
+for (var q = 0; q < snow.length; q++) {
+var p = snow[q]; p.y += p.v * (1 + mp.beat * 0.5); p.x += Math.sin(t + p.y * 0.02) * 0.35;
 if (p.y > H) { p.y = -5; p.x = Math.random() * W; }
 ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
-});
+}
 requestAnimationFrame(draw);
 }
 requestAnimationFrame(draw);
