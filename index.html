@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Для тебя ✨</title>
   <script src="https://telegram.org"></script>
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=7" />
 </head>
 <body>
   <canvas id="bgCanvas"></canvas>
@@ -59,12 +59,17 @@
       <div id="modalDate" class="modal-date"></div>
       <h2 id="modalTitle" class="modal-title"></h2>
       <div id="modalText" class="modal-text"></div>
+      <div id="modalReplyBox" class="reply-box hidden">
+        <div id="modalQuestion" class="reply-question"></div>
+        <textarea id="modalInput" class="reply-input" rows="2" placeholder="Напиши свой ответ здесь..."></textarea>
+        <button id="modalSendBtn" class="reply-send-btn">Отправить ответ 💌</button>
+      </div>
     </div>
   </div>
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="config.js?v=6"></script>
-  <script src="app.js?v=6"></script>
+  <script src="config.js?v=7"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>
