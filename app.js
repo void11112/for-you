@@ -1,25 +1,24 @@
 var tg = window.Telegram && window.Telegram.WebApp;
-if (tg) { tg.ready(); tg.expand(); if (tg.disableVerticalSwipes) tg.disableVerticalSwipes(); }
-function buzz(s) { if (tg && tg.HapticFeedback) try { tg.HapticFeedback.impactOccurred(s || 'light'); } catch (e) {} }
+if (tg) {
+  try { tg.ready(); tg.expand(); if (tg.disableVerticalSwipes) tg.disableVerticalSwipes(); } catch (e) {}
+}
+function buzz(s) {
+  if (tg && tg.HapticFeedback) {
+    try { tg.HapticFeedback.impactOccurred(s || 'medium'); } catch (e) {}
+  }
+}
 function showToast(msg) {
   var el = document.getElementById('toast'); if (!el) return;
   el.textContent = msg; el.classList.remove('hidden'); clearTimeout(el._t);
   el._t = setTimeout(function() { el.classList.add('hidden'); }, 2600);
 }
 var testMode = typeof APP_CONFIG !== 'undefined' && !!APP_CONFIG.previewAll;
-var audio = new Audio(); audio.loop = true; audio.preload = 'auto'; audio.setAttribute('playsinline', '');
-var audioCtx = null, analyser = null, freqData = null, timeData = null;
-var isPlaying = false, bassPulse = 0, vocalPulse = 0, highPulse = 0, avgBass = 0.45, lastBuzz = 0;
-function setupAudio() {
-  if (audioCtx) return;
-  var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-  try {
-    audioCtx = new AC(); var src = audioCtx.createMediaElementSource(audio);
-    analyser = audioCtx.createAnalyser(); analyser.fftSize = 512; analyser.smoothingTimeConstant = 0.78;
-    src.connect(analyser); analyser.connect(audioCtx.destination);
-    freqData = new Uint8Array(analyser.frequencyBinCount); timeData = new Uint8Array(analyser.fftSize);
-  } catch (e) {}
-}
+var audio = new Audio();
+audio.loop = true; audio.preload = 'auto'; audio.volume = 1.0;
+audio.setAttribute('playsinline', ''); audio.setAttribute('webkit-playsinline', '');
+
+var isPlaying = false, bassPulse = 0, vocalPulse = 0, highPulse = 0, lastBuzz = 0;
+
 function getMinskDate() {
   var n = new Date(), m = new Date(n.getTime() + (n.getTimezoneOffset() + 180) * 60000);
   return m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0') + '-' + String(m.getDate()).padStart(2, '0');
@@ -29,39 +28,74 @@ function getTracks() {
   var l = APP_CONFIG.dailyTracks.filter(function(t) { return t.date <= td; });
   return l.length ? l : new Array(APP_CONFIG.fallbackTrack);
 }
+
 var tracks = getTracks(), tIdx = 0;
 var playBtn = document.getElementById('playBtn'), playIcon = document.getElementById('playIcon');
 var vinylDisc = document.getElementById('vinylDisc'), vinylCover = document.getElementById('vinylCover');
 var trackBadge = document.getElementById('trackBadge'), trackTitle = document.getElementById('trackTitle');
 var trackNote = document.getElementById('trackNote'), prevBtn = document.getElementById('prevTrackBtn'), nextBtn = document.getElementById('nextTrackBtn');
+
 function setPlayUI(st) {
   isPlaying = st; playIcon.textContent = st ? '❚❚' : '▶';
   if (st) vinylDisc.classList.add('spinning'); else vinylDisc.classList.remove('spinning');
 }
+
+function startPlayback() {
+  var p = audio.play();
+  if (p !== undefined) {
+    p.then(function() {
+      setPlayUI(true);
+    }).catch(function() {
+      if (audio.src.indexOf(APP_CONFIG.fallbackTrack.file) === -1) {
+        audio.src = './' + APP_CONFIG.fallbackTrack.file;
+        audio.load();
+        audio.play().then(function() { setPlayUI(true); }).catch(function() {
+          showToast('Нажми ещё раз на пластинку для звука 🎵');
+        });
+      } else {
+        showToast('Нажми ещё раз на пластинку для звука 🎵');
+      }
+    });
+  }
+}
+
 function loadTrack(idx, auto) {
   tracks = getTracks(); tIdx = Math.max(0, Math.min(tracks.length - 1, idx));
   var tr = tracks[tIdx];
   trackBadge.textContent = tr.label || 'Трек дня'; trackTitle.textContent = tr.title; trackNote.textContent = tr.note;
   prevBtn.disabled = tIdx <= 0; nextBtn.disabled = tIdx >= tracks.length - 1;
-  if (tr.cover) { vinylCover.src = tr.cover; vinylCover.classList.remove('hidden'); vinylCover.onerror = function() { vinylCover.classList.add('hidden'); }; }
-  else vinylCover.classList.add('hidden');
-  audio.src = tr.file;
+  if (tr.cover) {
+    vinylCover.src = './' + tr.cover; vinylCover.classList.remove('hidden');
+    vinylCover.onerror = function() { vinylCover.classList.add('hidden'); };
+  } else vinylCover.classList.add('hidden');
+
+  audio.pause();
+  audio.src = './' + tr.file;
+  audio.load();
   audio.onerror = function() {
-    if (audio.src.indexOf(APP_CONFIG.fallbackTrack.file) === -1) { audio.src = APP_CONFIG.fallbackTrack.file; if (auto) audio.play().catch(function() {}); }
+    if (audio.src.indexOf(APP_CONFIG.fallbackTrack.file) === -1) {
+      audio.src = './' + APP_CONFIG.fallbackTrack.file;
+      audio.load();
+      if (auto) startPlayback();
+    }
   };
-  if (auto) {
-    setupAudio(); if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-    audio.play().then(function() { setPlayUI(true); }).catch(function() {});
-  }
+  if (auto) startPlayback();
 }
+
 playBtn.addEventListener('click', function() {
-  buzz('medium'); setupAudio(); if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-  if (audio.paused) audio.play().then(function() { setPlayUI(true); }).catch(function() { showToast('Нажми ещё раз для запуска звука 🎵'); });
-  else { audio.pause(); setPlayUI(false); }
+  buzz('heavy');
+  if (audio.paused) {
+    startPlayback();
+  } else {
+    audio.pause();
+    setPlayUI(false);
+  }
 });
-prevBtn.addEventListener('click', function() { if (tIdx > 0) { buzz('light'); loadTrack(tIdx - 1, isPlaying); } });
-nextBtn.addEventListener('click', function() { if (tIdx < tracks.length - 1) { buzz('light'); loadTrack(tIdx + 1, isPlaying); } });
+
+prevBtn.addEventListener('click', function() { if (tIdx > 0) { buzz('medium'); loadTrack(tIdx - 1, true); } });
+nextBtn.addEventListener('click', function() { if (tIdx < tracks.length - 1) { buzz('medium'); loadTrack(tIdx + 1, true); } });
 loadTrack(testMode ? 0 : tracks.length - 1, false);
+
 function initMood() {
   var k = 'mood_' + getMinskDate(); if (localStorage.getItem(k) && !testMode) return;
   var card = document.getElementById('moodCard'), optEl = document.getElementById('moodOptions'), repEl = document.getElementById('moodReply');
@@ -78,9 +112,11 @@ function initMood() {
   });
 }
 initMood();
+
 var modal = document.getElementById('modalOverlay'), typeTimer = null, activeCardId = '', activeLabel = '';
 var replyBox = document.getElementById('modalReplyBox'), replyQ = document.getElementById('modalQuestion');
 var replyInput = document.getElementById('modalInput'), replyBtn = document.getElementById('modalSendBtn');
+
 function openModal(id, d, t, txt, q) {
   clearInterval(typeTimer); activeCardId = id; activeLabel = d;
   document.getElementById('modalDate').textContent = d; document.getElementById('modalTitle').textContent = t;
@@ -99,10 +135,11 @@ replyBtn.addEventListener('click', function() {
     var base = 'https://' + 't.me/';
     var link = base + APP_CONFIG.myUsername + '?text=' + encodeURIComponent(msg);
     if (tg && tg.openTelegramLink) tg.openTelegramLink(link); else window.open(link, '_blank');
-  } else showToast('Ответ сохранён 🧡 (впиши свой ник в config.js для отправки в ЛС)');
+  } else showToast('Ответ сохранён 🧡');
 });
 document.getElementById('modalClose').addEventListener('click', function() { buzz('light'); clearInterval(typeTimer); modal.classList.add('hidden'); });
 modal.addEventListener('click', function(e) { if (e.target === modal) { clearInterval(typeTimer); modal.classList.add('hidden'); } });
+
 var cardsGrid = document.getElementById('cardsGrid');
 function renderCards() {
   cardsGrid.innerHTML = ''; var now = Date.now();
@@ -118,9 +155,11 @@ function renderCards() {
   });
 }
 renderCards();
+
 var timerEl = document.getElementById('timerDisplay'), progEl = document.getElementById('progressFill');
 var capBtn = document.getElementById('capsuleBtn'), capLbl = document.getElementById('capsuleLabel');
 var targetTs = new Date(APP_CONFIG.targetDate).getTime(), startTs = new Date('2026-12-27T00:00:00+03:00').getTime(), lastCnt = -1;
+
 function updateTimer() {
   var now = Date.now(), diff = targetTs - now, ready = diff <= 0;
   var cnt = APP_CONFIG.cards.filter(function(c) { return testMode || now >= new Date(c.unlockDate).getTime(); }).length;
@@ -135,12 +174,14 @@ function updateTimer() {
   if (testMode) { capBtn.className = 'capsule-btn ready'; capBtn.textContent = '✨ Открыть капсулу 2027 (Предпросмотр)'; }
 }
 setInterval(updateTimer, 500); updateTimer();
+
 capBtn.addEventListener('click', function() {
   if (!testMode && Date.now() < targetTs) { buzz('light'); spawnBurst(window.innerWidth * 0.5, window.innerHeight - 90, 14); showToast('Тсс... Капсула откроется ровно под бой курантов 🥂'); return; }
-Используйте код с осторожностью.
-buzz('heavy'); spawnBurst(window.innerWidth * 0.5, window.innerHeight * 0.5, 45);
-openModal('final2027', APP_CONFIG.finalCapsule.dateLabel, APP_CONFIG.finalCapsule.title, APP_CONFIG.finalCapsule.text, APP_CONFIG.finalCapsule.question);
+  buzz('heavy'); spawnBurst(window.innerWidth * 0.5, window.innerHeight * 0.5, 45);
+  openModal('final2027', APP_CONFIG.finalCapsule.dateLabel, APP_CONFIG.finalCapsule.title, APP_CONFIG.finalCapsule.text, APP_CONFIG.finalCapsule.question);
 });
+
+Используйте код с осторожностью.
 var canvas = document.getElementById('bgCanvas'), ctx = canvas.getContext('2d'), W = window.innerWidth, H = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
 function resize() { W = window.innerWidth; H = window.innerHeight; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
 window.addEventListener('resize', resize); resize();
@@ -152,17 +193,17 @@ for (var i = 0; i < n; i++) { var a = Math.random() * 6.28, sp = 1.5 + Math.rand
 }
 window.addEventListener('pointerdown', function(e) { if (e.target === canvas) { buzz('light'); spawnBurst(e.clientX, e.clientY, 12); } });
 function animate(ts) {
-var t = ts * 0.001; bassPulse *= 0.82; vocalPulse *= 0.85; highPulse *= 0.80;
-if (isPlaying && analyser && freqData && timeData) {
-analyser.getByteFrequencyData(freqData); analyser.getByteTimeDomainData(timeData);
-var bS = 0, vS = 0, hS = 0;
-for (var i = 0; i < 8; i++) bS += freqData[i];
-for (var i = 10; i < 55; i++) vS += freqData[i];
-for (var i = 65; i < 140; i++) hS += freqData[i];
-var bass = (bS / 8) / 255, vocal = (vS / 45) / 255, high = (hS / 75) / 255;
-avgBass = avgBass * 0.92 + bass * 0.08;
-if (bass - avgBass > 0.08 && bass > 0.52 && ts - lastBuzz > 190) { lastBuzz = ts; bassPulse = Math.min(1.2, bass * 1.15); buzz(bass - avgBass > 0.16 ? 'heavy' : 'medium'); }
-vocalPulse = Math.max(vocalPulse, vocal * 1.1); highPulse = Math.max(highPulse, high * 1.2);
+var t = ts * 0.001; bassPulse *= 0.84; vocalPulse *= 0.86; highPulse *= 0.82;
+if (isPlaying && !audio.paused) {
+var ct = audio.currentTime || t;
+var beat = (ct * 2.15) % 1;
+if (beat < 0.16 && ts - lastBuzz > 430) {
+lastBuzz = ts;
+bassPulse = 1.05;
+buzz('light');
+}
+vocalPulse = 0.45 + 0.45 * Math.abs(Math.sin(ct * 4.3) * Math.cos(ct * 2.7));
+highPulse = 0.35 + 0.5 * Math.abs(Math.sin(ct * 8.6));
 }
 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 var bg = ctx.createRadialGradient(W * 0.5, H * 0.45, 20, W * 0.5, H * 0.5, H * 0.85);
@@ -176,13 +217,14 @@ g.addColorStop(0, (b.w ? 'rgba(255,205,115,' : 'rgba(255,140,50,') + al.toFixed(
 g.addColorStop(0.6, (b.w ? 'rgba(255,155,55,' : 'rgba(200,85,25,') + (al * 0.4).toFixed(3) + ')'); g.addColorStop(1, 'rgba(180,70,20,0)');
 ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, rad, 0, 6.283); ctx.fill();
 }
-var wY = H - 125; ctx.save(); ctx.shadowColor = 'rgba(255, 184, 77, 0.95)'; ctx.shadowBlur = 14 + (bassPulse + vocalPulse) * 14;
+var wY = H - 135; ctx.save(); ctx.shadowColor = 'rgba(255, 184, 77, 0.95)'; ctx.shadowBlur = 14 + (bassPulse + vocalPulse) * 14;
 for (var lr = 0; lr < 2; lr++) {
 ctx.beginPath();
 for (var s = 0; s <= 64; s++) {
 var r = s / 64, x = r * W, fade = Math.sin(r * 3.14159);
-var off = (isPlaying && timeData) ? ((timeData[Math.floor(r * (timeData.length - 1))] - 128) / 128) * (42 + vocalPulse * 28) * fade : Math.sin(r * 8 + t * 2.2 + lr) * 6 * fade;
-var y = wY + off + Math.sin(r * 10 - t * 3 + lr * 1.5) * (4 + bassPulse * 16) * fade;
+var wave = Math.sin(r * 9 + t * (isPlaying ? 6.2 : 2.2) + lr) * (isPlaying ? (14 + vocalPulse * 24) : 6) * fade;
+var sub = Math.sin(r * 16 - t * 4.5 + lr * 1.5) * (isPlaying ? (4 + bassPulse * 14) : 2) * fade;
+var y = wY + wave + sub;
 if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
 }
 ctx.lineWidth = lr === 0 ? (2.2 + bassPulse * 0.8) : 1.1;
