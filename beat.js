@@ -1,11 +1,15 @@
 window.BeatEngine = { pulse: 0, vocal: 0, step: 0, playing: false };
-(function() {
-  var tg = window.Telegram && window.Telegram.WebApp;
   function hit(t) {
     if (tg && tg.HapticFeedback) {
-      try { tg.HapticFeedback.impactOccurred(t || 'heavy'); } catch (e) {}
+      try {
+        tg.HapticFeedback.impactOccurred('heavy');
+        setTimeout(function() {
+          try { tg.HapticFeedback.impactOccurred('rigid'); } catch (e) {}
+        }, 45);
+      } catch (e) {}
     }
   }
+
 
   var au = document.createElement('audio');
   au.loop = true;
