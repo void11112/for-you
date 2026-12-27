@@ -60,6 +60,7 @@ html, body {
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(255, 184, 77, 0.05);
 }
 
+/* Плеер */
 .player-card {
   padding: 12px 14px;
   display: flex;
@@ -150,9 +151,11 @@ html, body {
   margin-top: 2px;
 }
 
+/* Опрос настроения */
 .mood-card {
   padding: 12px 14px;
   transition: opacity 0.4s ease;
+  animation: softReveal 0.6s ease both;
 }
 
 .mood-card.hidden {
@@ -201,18 +204,39 @@ html, body {
   display: none;
 }
 
+/* Блок воспоминаний: блум заголовка + плавное появление */
 .advent-section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .section-label {
   font-size: 12px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 1px;
-  color: var(--text-dim);
+  letter-spacing: 1.5px;
+  color: var(--gold-soft);
   text-align: center;
+  text-shadow:
+    0 0 10px rgba(255, 184, 77, 0.75),
+    0 0 24px rgba(255, 145, 45, 0.45);
+  animation: labelBloom 3.2s ease-in-out infinite alternate, softReveal 0.7s ease both;
+}
+
+@keyframes labelBloom {
+  0% {
+    opacity: 0.78;
+    text-shadow:
+      0 0 8px rgba(255, 184, 77, 0.5),
+      0 0 18px rgba(255, 145, 45, 0.25);
+  }
+  100% {
+    opacity: 1;
+    text-shadow:
+      0 0 14px rgba(255, 205, 115, 0.95),
+      0 0 30px rgba(255, 155, 55, 0.65);
+  }
 }
 
 .cards-grid {
@@ -235,7 +259,36 @@ html, body {
   text-align: center;
   min-height: 92px;
   cursor: pointer;
+  opacity: 0;
+  animation: cardFadeIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   transition: transform 0.18s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.day-card:nth-child(1) { animation-delay: 0.08s; }
+.day-card:nth-child(2) { animation-delay: 0.18s; }
+.day-card:nth-child(3) { animation-delay: 0.28s; }
+.day-card:nth-child(4) { animation-delay: 0.38s; }
+
+@keyframes cardFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes softReveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .day-card:active {
@@ -244,7 +297,7 @@ html, body {
 
 .day-card.unlocked {
   border-color: rgba(255, 184, 77, 0.65);
-  box-shadow: 0 0 20px rgba(255, 184, 77, 0.18);
+  box-shadow: 0 0 22px rgba(255, 184, 77, 0.22);
 }
 
 .day-card.opened {
@@ -253,7 +306,24 @@ html, body {
 }
 
 .day-card.locked {
-  opacity: 0.62;
+  opacity: 0;
+  animation: cardFadeInLocked 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.day-card.locked:nth-child(1) { animation-delay: 0.08s; }
+.day-card.locked:nth-child(2) { animation-delay: 0.18s; }
+.day-card.locked:nth-child(3) { animation-delay: 0.28s; }
+.day-card.locked:nth-child(4) { animation-delay: 0.38s; }
+
+@keyframes cardFadeInLocked {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 0.65;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .card-icon {
@@ -273,6 +343,7 @@ html, body {
   margin-top: 2px;
 }
 
+/* Капсула 2027 */
 .capsule-card {
   padding: 16px 16px 18px;
   text-align: center;
@@ -345,6 +416,7 @@ html, body {
   50% { transform: scale(1.02); }
 }
 
+/* Модальное окно */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -372,6 +444,7 @@ html, body {
   position: relative;
   overflow-y: auto;
   border-color: rgba(255, 184, 77, 0.45);
+  animation: softReveal 0.35s ease both;
 }
 
 .modal-close {
@@ -410,6 +483,7 @@ html, body {
   white-space: pre-line;
 }
 
+/* Уведомление */
 .toast {
   position: fixed;
   bottom: 24px;
