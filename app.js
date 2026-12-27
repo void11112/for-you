@@ -23,23 +23,34 @@ function toast(m){
   var el=document.getElementById('toast');
   if(!el)return;
   el.textContent=m;el.classList.remove('hidden');
-  clearTimeout(el._t);el._t=setTimeout(function(){el.classList.add('hidden');},2400);
+  clearTimeout(el._t);el._t=setTimeout(function(){el.classList.add('hidden');},2600);
 }
 
 var cfg=window.APP_CONFIG||{};
 var au=document.createElement('audio');
-au.loop=true;au.preload='auto';
+au.loop=true;au.preload='auto';au.crossOrigin='anonymous';
 au.setAttribute('playsinline','');au.setAttribute('webkit-playsinline','');
 document.body.appendChild(au);
 
-var tMap={
-  'music28.mp3':{bpm:132,drop:7.2,p:1.0},
-  'nusic29.mp3':{bpm:140,drop:11.5,p:1.1},
-  'music30.mp3':{bpm:128,drop:28.0,p:1.0},
-  'music31.mp3':{bpm:126,drop:15.2,p:1.0},
-  'music2027.mp3':{bpm:130,drop:17.0,p:1.0}
-};
-var ti=0,pl=false,bp=0,lb=0,cf='music28.mp3';
+var AC=window.AudioContext||window.webkitAudioContext;
+var actx=null,an=null,fd=null,anLinked=false;
+
+function bindAnalyser(){
+  if(anLinked||!AC)return;
+  try{
+    actx=new AC();
+    var src=actx.createMediaElementSource(au);
+    an=actx.createAnalyser();
+    an.fftSize=128;
+    an.smoothingTimeConstant=0.68;
+    src.connect(an);
+    an.connect(actx.destination);
+    fd=new Uint8Array(an.frequencyBinCount);
+    anLinked=true;
+  }catch(e){anLinked=false;}
+}
+
+var ti=0,pl=false,bp=0,vp=0,avgB=0.35,step=0,lastPeak=0;
 
 function mDate(){
   var n=new Date(),m=new Date(n.getTime()+(n.getTimezoneOffset()+180)*60000);
@@ -57,16 +68,18 @@ function pUI(s){
   s?d.classList.add('spinning'):d.classList.remove('spinning');
 }
 function pAu(){
+  bindAnalyser();
+  if(actx&&actx.state==='suspended')actx.resume();
   var fb=(cfg.fallbackTrack&&cfg.fallbackTrack.file)||'music28.mp3',p=au.play();
   if(p&&p.then)p.then(function(){pUI(true);}).catch(function(){
     if(au.src.indexOf(fb)===-1){
-      au.src='./'+fb;cf=fb;
+      au.src='./'+fb;
       au.play().then(function(){pUI(true);}).catch(function(){toast('Нажми ещё раз ▶ 🎵');});
     }else toast('Нажми ещё раз ▶ 🎵');
   });
 }
 function lTr(i,a){
-  var l=gTr();ti=Math.max(0,Math.min(l.length-1,i));var t=l[ti];cf=t.file;
+  var l=gTr();ti=Math.max(0,Math.min(l.length-1,i));var t=l[ti];
   document.getElementById('trackBadge').textContent=t.label||'Трек дня';
   document.getElementById('trackTitle').textContent=t.title;
   document.getElementById('trackNote').textContent=t.note;
@@ -166,79 +179,62 @@ document.getElementById('capsuleBtn').onclick=function(){
 var cv=document.getElementById('bgCanvas'),cx=cv.getContext('2d'),W=0,H=0;
 function rsz(){W=cv.width=window.innerWidth;H=cv.height=window.innerHeight;}
 window.onresize=rsz;rsz();
+cv.onclick=function(){buzz('heavy');step++;bp=1.2;};
 
 var sn=new Array(),lg=new Array();
 for(var i=0;i<36;i++)sn.push({x:Math.random()*W,y:Math.random()*H,r:1.5+Math.random()*2,v:0.5+Math.random()*0.7});
 for(var j=0;j<16;j++)lg.push({x:Math.random()*W,y:Math.random()*H,r:34+Math.random()*46,p:Math.random()*6.28,c:j%3});
 
 function draw(ts){
-  var t=ts*0.001,mp=tMap[cf]||{bpm:130,drop:8,p:1.0},step=0;
-  if(pl&&!au.paused){
-    var ct=au.currentTime||0;
-    if(ct>=mp.drop){
-      var bps=mp.bpm/60,ph=((ct-mp.drop)*bps)%1;
-      step=Math.floor((ct-mp.drop)*bps);
-      if(ph<0.22&&ts-lb>(60000/mp.bpm)*0.75){
-        lb=ts;
-        buzz(step%2===0?'heavy':'medium');
-      }
-      bp=Math.max(0,1-ph*2.1)*mp.p;
-    }else{
-      bp=0.15+0.12*Math.sin(ct*3.0);
+  var t=ts*0.001;bp*=0.76;vp*=0.82;
+  if(pl&&!au.paused&&anLinked&&an&&fd){
+    an.getByteFrequencyData(fd);
+    var bS=0,vS=0;
+    for(var i=0;i<4;i++)bS+=fd[i];
+    for(var i=5;i<24;i++)vS+=fd[i];
+    var bass=(bS/4)/255,voc=(vS/19)/255;
+    avgB=avgB*0.85+bass*0.15;
+    if(bass-avgB>0.06&&bass>0.42&&ts-lastPeak>160){
+      lastPeak=ts;step++;bp=Math.min(1.4,bass*1.35);
+      buzz('heavy');
     }
-  }else bp*=0.85;
+    vp=Math.max(vp,voc*1.25);
+  }
 
   var g=cx.createRadialGradient(W*0.5,H*0.35,10,W*0.5,H*0.5,H*0.9);
   g.addColorStop(0,'#0a221a');g.addColorStop(1,'#030a08');
   cx.fillStyle=g;cx.fillRect(0,0,W,H);
 
-  // Мягкие огни боке на фоне
   for(var k=0;k<lg.length;k++){
-    var b=lg[k],gp=((k+step)%2===0)?bp:(bp*0.4);
-    var rd=b.r*(1+Math.sin(t*1.6+b.p)*0.1+gp*0.45);
-    var al=0.06+gp*0.24;
+    var b=lg[k],gp=((k+step)%2===0)?bp:vp;
+    var rd=b.r*(1+Math.sin(t*1.6+b.p)*0.1+gp*0.48);
+    var al=0.06+gp*0.26;
     var gr=cx.createRadialGradient(b.x,b.y,0,b.x,b.y,rd);
     var cl=b.c===0?'255,209,102':(b.c===1?'230,57,70':'46,196,182');
     gr.addColorStop(0,'rgba('+cl+','+al.toFixed(3)+')');gr.addColorStop(1,'rgba('+cl+',0)');
     cx.fillStyle=gr;cx.beginPath();cx.arc(b.x,b.y,rd,0,6.283);cx.fill();
   }
 
-  // Настоящая новогодняя гирлянда с лампочками сверху экрана
   var bulbs=14,gy=16;
-  cx.save();
-  cx.strokeStyle='rgba(255,255,255,0.22)';cx.lineWidth=1.5;cx.beginPath();
-  for(var x=0;x<=W;x+=10){
-    var wy=gy+Math.sin((x/W)*Math.PI*3)*7;
-    x===0?cx.moveTo(x,wy):cx.lineTo(x,wy);
-  }
+  cx.save();cx.strokeStyle='rgba(255,255,255,0.22)';cx.lineWidth=1.5;cx.beginPath();
+  for(var x=0;x<=W;x+=10){var wy=gy+Math.sin((x/W)*Math.PI*3)*7;x===0?cx.moveTo(x,wy):cx.lineTo(x,wy);}
   cx.stroke();
   for(var m=0;m<bulbs;m++){
-    var bx=(W/(bulbs+1))*(m+1);
-    var by=gy+Math.sin((bx/W)*Math.PI*3)*7+5;
-    var active=((m+step)%3===0);
-    var glow=pl?(active?(0.45+bp*0.55):0.25):(0.35+0.25*Math.sin(t*2.5+m));
 Используйте код с осторожностью.
+var bx=(W/(bulbs+1))(m+1),by=gy+Math.sin((bx/W)Math.PI3)7+5;
+var active=((m+step)%3===0);
+var glow=pl?(active?(0.45+bp0.55):0.22):(0.35+0.25Math.sin(t2.5+m));
 var bc=m%3===0?'255,209,102':(m%3===1?'230,57,70':'46,196,182');
-cx.shadowColor='rgba('+bc+',1)';cx.shadowBlur=active&&pl?(14+bp18):8;
+cx.shadowColor='rgba('+bc+',1)';cx.shadowBlur=active&&pl?(16+bp20):8;
 cx.fillStyle='rgba('+bc+','+glow.toFixed(2)+')';
-cx.beginPath();cx.arc(bx,by,active&&pl?(4.2+bp2.2):3.5,0,6.283);cx.fill();
+cx.beginPath();cx.arc(bx,by,active&&pl?(4.5+bp*2.5):3.5,0,6.283);cx.fill();
 }
 cx.restore();
-// Золотая волна под музыку
-cx.save();cx.shadowColor='#ffd166';cx.shadowBlur=12+bp18;cx.beginPath();
-for(var s=0;s<=45;s++){
-var r=s/45,x=rW,fdw=Math.sin(r3.14159);
-var y=(H-135)+Math.sin(r9+t*(pl?6.5:2))(pl?(6+bp28):5)fdw;
-s===0?cx.moveTo(x,y):cx.lineTo(x,y);
-}
-cx.lineWidth=2.2+bp1.2;cx.strokeStyle='rgba(255,209,102,'+(0.5+bp*0.5).toFixed(2)+')';cx.stroke();cx.restore();
-// Снег
+cx.save();cx.shadowColor='#ffd166';cx.shadowBlur=12+(bp+vp)18;cx.beginPath();
+for(var s=0;s<=45;s++){var r=s/45,x=rW,fdw=Math.sin(r3.14159),y=(H-135)+Math.sin(r9+t*(pl?6.5:2))(pl?(6+vp30):5)fdw;s===0?cx.moveTo(x,y):cx.lineTo(x,y);}
+cx.lineWidth=2.2+bp1.2;cx.strokeStyle='rgba(255,209,102,'+Math.min(1,0.5+vp*0.5).toFixed(2)+')';cx.stroke();cx.restore();
 cx.fillStyle='rgba(255,250,240,0.75)';
-for(var q=0;q<sn.length;q++){
-var p=sn[q];p.y+=p.v*(1+bp0.85);p.x+=Math.sin(t+p.y0.02)*0.35;
-if(p.y>H){p.y=-5;p.x=Math.random()*W;}
-cx.beginPath();cx.arc(p.x,p.y,p.r,0,6.283);cx.fill();
-}
+for(var q=0;q<sn.length;q++){var p=sn[q];p.y+=p.v*(1+bp0.85);p.x+=Math.sin(t+p.y0.02)*0.35;if(p.y>H){p.y=-5;p.x=Math.random()*W;}cx.beginPath();cx.arc(p.x,p.y,p.r,0,6.283);cx.fill();}
 requestAnimationFrame(draw);
 }
 requestAnimationFrame(draw);
