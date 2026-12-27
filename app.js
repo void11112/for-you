@@ -140,17 +140,33 @@ function initMood() {
 }
 initMood();
 
+(function typeSectionTitle() {
+  var lbl = document.querySelector('.section-label');
+  if (!lbl) return;
+  var full = lbl.textContent.trim();
+  lbl.textContent = '';
+  var k = 0;
+  var tId = setInterval(function() {
+    k++;
+    lbl.innerHTML = full.slice(0, k) + (k < full.length ? '<span class="typing-cursor">▍</span>' : '');
+    if (k >= full.length) clearInterval(tId);
+  }, 55);
+})();
+
 var modal = document.getElementById('modalOverlay'), typeTimer = null;
-function openModal(dStr, tStr, text, tw) {
+function openModal(dStr, tStr, text) {
   clearInterval(typeTimer);
   document.getElementById('modalDate').textContent = dStr;
   document.getElementById('modalTitle').textContent = tStr;
   var mText = document.getElementById('modalText');
   modal.classList.remove('hidden');
-  if (!tw) { mText.textContent = text; return; }
   mText.textContent = '';
   var i = 0;
-  typeTimer = setInterval(function() { mText.textContent = text.slice(0, ++i); if (i >= text.length) clearInterval(typeTimer); }, 26);
+  typeTimer = setInterval(function() {
+    i++;
+    mText.innerHTML = text.slice(0, i) + (i < text.length ? '<span class="typing-cursor">▍</span>' : '');
+    if (i >= text.length) clearInterval(typeTimer);
+  }, 24);
 }
 document.getElementById('modalClose').addEventListener('click', function() { buzz('light'); clearInterval(typeTimer); modal.classList.add('hidden'); });
 modal.addEventListener('click', function(e) { if (e.target === modal) { clearInterval(typeTimer); modal.classList.add('hidden'); } });
@@ -167,7 +183,7 @@ function renderCards() {
     div.innerHTML = '<div class="card-icon">' + (ok ? (opened ? '🧡' : '✨') : '🔒') + '</div><div class="card-date">' + c.dateLabel + '</div><div class="card-sub">' + (ok ? c.shortTitle : 'Откроется в 00:00') + '</div>';
     div.addEventListener('click', function() {
       if (!ok) { buzz('light'); showToast('Карточка «' + c.dateLabel + '» откроется ровно в 00:00 ✨'); return; }
-      buzz('medium'); localStorage.setItem('opened_' + c.id, '1'); renderCards(); openModal(c.dateLabel, c.title, c.text, false);
+      buzz('medium'); localStorage.setItem('opened_' + c.id, '1'); renderCards(); openModal(c.dateLabel, c.title, c.text);
     });
     cardsGrid.appendChild(div);
   });
@@ -204,7 +220,7 @@ capBtn.addEventListener('click', function() {
     showToast('Тсс... Капсула откроется ровно под бой курантов 🥂'); return;
   }
   buzz('heavy'); spawnBurst(window.innerWidth * 0.5, window.innerHeight * 0.5, 45);
-  openModal(APP_CONFIG.finalCapsule.dateLabel, APP_CONFIG.finalCapsule.title, APP_CONFIG.finalCapsule.text, true);
+  openModal(APP_CONFIG.finalCapsule.dateLabel, APP_CONFIG.finalCapsule.title, APP_CONFIG.finalCapsule.text);
 });
 
 timerEl.addEventListener('click', function() {
@@ -219,12 +235,11 @@ timerEl.addEventListener('click', function() {
 });
 
 var canvas = document.getElementById('bgCanvas'), ctx = canvas.getContext('2d');
+Используйте код с осторожностью.
 var W = window.innerWidth, H = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
 function resize() { W = window.innerWidth; H = window.innerHeight; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
 window.addEventListener('resize', resize); resize();
-
 var bokeh = new Array(), sparks = new Array(), bursts = new Array();
-Используйте код с осторожностью.
 for (var i = 0; i < 22; i++) bokeh.push({ x: Math.random() * W, y: Math.random() * H, r: 22 + Math.random() * 55, vx: (Math.random() - 0.5) * 0.25, vy: -0.12 - Math.random() * 0.22, p: Math.random() * 6.28, w: Math.random() > 0.35 });
 for (var i = 0; i < 40; i++) sparks.push({ x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 2.2, vy: 0.25 + Math.random() * 0.55, vx: (Math.random() - 0.5) * 0.3, a: 0.2 + Math.random() * 0.6 });
 function spawnBurst(x, y, n) {
