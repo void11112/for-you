@@ -6,74 +6,83 @@ window.BeatEngine = { pulse: 0, vocal: 0, step: 0, playing: false };
       try { tg.HapticFeedback.impactOccurred(t || 'heavy'); } catch (e) {}
     }
   }
-  var AC = window.AudioContext || window.webkitAudioContext;
-  var ctx = null, an = null, data = null, src = null, buf = null;
-  var offset = 0, startedAt = 0, avg = 0.35, lastHit = 0;
 
-  function ensureCtx() {
-    if (!ctx && AC) ctx = new AC();
-    if (ctx && ctx.state === 'suspended') ctx.resume();
-    if (ctx && !an) {
-      an = ctx.createAnalyser();
-      an.fftSize = 128;
-      an.smoothingTimeConstant = 0.65;
-      data = new Uint8Array(an.frequencyBinCount);
-      an.connect(ctx.destination);
-    }
-  }
+  var au = document.createElement('audio');
+  au.loop = true;
+  au.preload = 'auto';
+  au.volume = 1.0;
+  au.setAttribute('playsinline', '');
+  au.setAttribute('webkit-playsinline', '');
+  document.body.appendChild(au);
 
-  function startBuf(b) {
-    ensureCtx();
-    if (src) { try { src.stop(); src.disconnect(); } catch (e) {} }
-    src = ctx.createBufferSource();
-    src.buffer = b;
-    src.loop = true;
-    src.connect(an);
-    src.start(0, offset % b.duration);
-    startedAt = ctx.currentTime - offset;
-    window.BeatEngine.playing = true;
-  }
+  var tMap = {
+    'music28.mp3': { bpm: 132, drop: 7.2, p: 1.0 },
+    'nusic29.mp3': { bpm: 140, drop: 11.5, p: 1.1 },
+    'music30.mp3': { bpm: 128, drop: 28.0, p: 1.0 },
+    'music31.mp3': { bpm: 126, drop: 15.2, p: 1.0 },
+    'music2027.mp3': { bpm: 130, drop: 17.0, p: 1.0 }
+  };
+
+  var curUrl = 'music28.mp3';
+  var avg = 0.35, lastHit = 0;
 
   window.BeatEngine.loadAndPlay = function(url, auto) {
-    if (src) { try { src.stop(); src.disconnect(); } catch (e) {} src = null; }
+    curUrl = url.replace('./', '');
+    au.pause();
     window.BeatEngine.playing = false;
-    buf = null; offset = 0;
-    if (!auto) return;
-    ensureCtx();
-    fetch(url).then(function(r) { return r.arrayBuffer(); })
-      .then(function(ab) { return ctx.decodeAudioData(ab); })
-      .then(function(decoded) { buf = decoded; startBuf(decoded); })
-      .catch(function() {});
+    au.src = url;
+    if (auto) {
+      var p = au.play();
+      if (p && p.then) {
+        p.then(function() { window.BeatEngine.playing = true; })
+         .catch(function() { window.BeatEngine.playing = false; });
+      }
+    }
   };
 
   window.BeatEngine.toggle = function(url) {
     hit('heavy');
-    if (window.BeatEngine.playing) {
-      if (ctx) offset = ctx.currentTime - startedAt;
-      if (src) { try { src.stop(); src.disconnect(); } catch (e) {} src = null; }
+    if (window.BeatEngine.playing && !au.paused) {
+      au.pause();
       window.BeatEngine.playing = false;
       return false;
     }
-    if (buf) { startBuf(buf); return true; }
-    window.BeatEngine.loadAndPlay(url, true);
+    if (!au.src || au.src.indexOf(url.replace('./', '')) === -1) {
+      curUrl = url.replace('./', '');
+      au.src = url;
+    }
+    var p = au.play();
+    if (p && p.then) {
+      p.then(function() { window.BeatEngine.playing = true; })
+       .catch(function() {
+         au.src = './music28.mp3';
+         au.play().then(function() { window.BeatEngine.playing = true; }).catch(function() {});
+       });
+    }
     return true;
   };
 
   function loop(ts) {
-    window.BeatEngine.pulse *= 0.75;
-    window.BeatEngine.vocal *= 0.80;
-    if (window.BeatEngine.playing && an && data) {
-      an.getByteFrequencyData(data);
-      var bSum = (data[0] + data[1] + data[2] + data[3]) / 1020;
-      var vSum = (data[6] + data[8] + data[10] + data[12] + data[14]) / 1275;
-      avg = avg * 0.84 + bSum * 0.16;
-      if (bSum - avg > 0.055 && bSum > 0.40 && ts - lastHit > 165) {
-        lastHit = ts;
-        window.BeatEngine.step++;
-        window.BeatEngine.pulse = Math.min(1.4, bSum * 1.4);
-        hit('heavy');
+    window.BeatEngine.pulse *= 0.78;
+    window.BeatEngine.vocal *= 0.82;
+    if (window.BeatEngine.playing && !au.paused) {
+      var mp = tMap[curUrl] || { bpm: 130, drop: 8, p: 1.0 };
+      var ct = au.currentTime || 0;
+      if (ct >= mp.drop) {
+        var bps = mp.bpm / 60;
+        var ph = ((ct - mp.drop) * bps) % 1;
+        var st = Math.floor((ct - mp.drop) * bps);
+        if (ph < 0.22 && ts - lastHit > (60000 / mp.bpm) * 0.75) {
+          lastHit = ts;
+          window.BeatEngine.step = st;
+          hit(st % 2 === 0 ? 'heavy' : 'medium');
+        }
+        window.BeatEngine.pulse = Math.max(0, 1 - ph * 2.1) * mp.p;
+        window.BeatEngine.vocal = 0.4 + 0.5 * Math.abs(Math.sin(ct * 4.8));
+      } else {
+        window.BeatEngine.pulse = 0.14 + 0.1 * Math.sin(ct * 3.0);
+        window.BeatEngine.vocal = 0.15;
       }
-      window.BeatEngine.vocal = Math.max(window.BeatEngine.vocal, vSum * 1.3);
     }
     requestAnimationFrame(loop);
   }
