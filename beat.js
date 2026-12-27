@@ -1,15 +1,33 @@
 window.BeatEngine = { pulse: 0, vocal: 0, step: 0, playing: false };
-  function hit(t) {
-    if (tg && tg.HapticFeedback) {
+(function() {
+  var s = document.createElement('script');
+  s.src = 'https://' + 'telegram.org/js/telegram-web-app.js';
+  s.onload = function() {
+    if (window.Telegram && window.Telegram.WebApp) {
       try {
-        tg.HapticFeedback.impactOccurred('heavy');
-        setTimeout(function() {
-          try { tg.HapticFeedback.impactOccurred('rigid'); } catch (e) {}
-        }, 45);
+        window.Telegram.WebApp.ready();
+        window.Telegram.WebApp.expand();
       } catch (e) {}
     }
-  }
+  };
+  document.head.appendChild(s);
 
+  function megaBuzz() {
+    var tg = window.Telegram && window.Telegram.WebApp;
+    if (!tg || !tg.HapticFeedback) return;
+    try {
+      tg.HapticFeedback.impactOccurred('heavy');
+      setTimeout(function() {
+        try { tg.HapticFeedback.impactOccurred('rigid'); } catch (e) {}
+      }, 35);
+      setTimeout(function() {
+        try { tg.HapticFeedback.impactOccurred('heavy'); } catch (e) {}
+      }, 75);
+    } catch (e) {}
+  }
+  window.megaBuzz = megaBuzz;
+
+  document.addEventListener('touchstart', function() { megaBuzz(); }, { passive: true });
 
   var au = document.createElement('audio');
   au.loop = true;
@@ -28,7 +46,7 @@ window.BeatEngine = { pulse: 0, vocal: 0, step: 0, playing: false };
   };
 
   var curUrl = 'music28.mp3';
-  var avg = 0.35, lastHit = 0;
+  var lastHit = 0;
 
   window.BeatEngine.loadAndPlay = function(url, auto) {
     curUrl = url.replace('./', '');
@@ -45,7 +63,7 @@ window.BeatEngine = { pulse: 0, vocal: 0, step: 0, playing: false };
   };
 
   window.BeatEngine.toggle = function(url) {
-    hit('heavy');
+    megaBuzz();
     if (window.BeatEngine.playing && !au.paused) {
       au.pause();
       window.BeatEngine.playing = false;
@@ -57,11 +75,19 @@ window.BeatEngine = { pulse: 0, vocal: 0, step: 0, playing: false };
     }
     var p = au.play();
     if (p && p.then) {
-      p.then(function() { window.BeatEngine.playing = true; })
-       .catch(function() {
-         au.src = './music28.mp3';
-         au.play().then(function() { window.BeatEngine.playing = true; }).catch(function() {});
-       });
+      p.then(function() {
+        window.BeatEngine.playing = true;
+        var tEl = document.getElementById('toast');
+        if (tEl && !localStorage.getItem('snd_hint')) {
+          localStorage.setItem('snd_hint', '1');
+          tEl.textContent = 'Если не слышно — выключи беззвучный режим на iPhone 🔊';
+          tEl.classList.remove('hidden');
+          setTimeout(function() { tEl.classList.add('hidden'); }, 3200);
+        }
+      }).catch(function() {
+        au.src = './music28.mp3';
+        au.play().then(function() { window.BeatEngine.playing = true; }).catch(function() {});
+      });
     }
     return true;
   };
@@ -79,7 +105,7 @@ window.BeatEngine = { pulse: 0, vocal: 0, step: 0, playing: false };
         if (ph < 0.22 && ts - lastHit > (60000 / mp.bpm) * 0.75) {
           lastHit = ts;
           window.BeatEngine.step = st;
-          hit(st % 2 === 0 ? 'heavy' : 'medium');
+          megaBuzz();
         }
         window.BeatEngine.pulse = Math.max(0, 1 - ph * 2.1) * mp.p;
         window.BeatEngine.vocal = 0.4 + 0.5 * Math.abs(Math.sin(ct * 4.8));
