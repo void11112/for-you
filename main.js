@@ -1,182 +1,60 @@
-(function() {
-  var tg = window.Telegram && window.Telegram.WebApp;
-  if (tg) {
-    try {
-      tg.ready();
-      tg.expand();
-      if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
-      if (tg.setHeaderColor) tg.setHeaderColor('#030a08');
-      if (tg.setBackgroundColor) tg.setBackgroundColor('#030a08');
-    } catch (e) {}
-  }
+var tg=window.Telegram&&window.Telegram.WebApp;
+if(tg){try{tg.ready();tg.expand();}catch(e){}}
+function buzz(s){if(tg&&tg.HapticFeedback)try{s==='ok'?tg.HapticFeedback.notificationOccurred('success'):tg.HapticFeedback.impactOccurred(s||'medium');}catch(e){}}
+function toast(m){var el=document.getElementById('toast');if(!el)return;el.textContent=m;el.classList.remove('hidden');clearTimeout(el._t);el._t=setTimeout(function(){el.classList.add('hidden');},2400);}
 
-  function buzz(s) {
-    if (tg && tg.HapticFeedback) {
-      try {
-        if (s === 'success') tg.HapticFeedback.notificationOccurred('success');
-        else tg.HapticFeedback.impactOccurred(s || 'medium');
-      } catch (e) {}
-    }
-  }
+var cfg=window.APP_CONFIG||{},adm=!!cfg.previewAll;
+var ab=document.createElement('button');ab.type='button';
+ab.textContent=adm?'🔓 Админ: ВСЁ ОТКРЫТО':'⚙️ Админ: ПО ВРЕМЕНИ';
+ab.style.cssText='position:fixed;bottom:14px;right:14px;z-index:99;background:rgba(255,209,102,0.22);border:1px solid #ffd166;color:#ffe8a3;font-size:11px;padding:6px 11px;border-radius:12px';
+if(cfg.adminBtn===false)ab.style.display='none';
+document.body.appendChild(ab);
 
-  function toast(m) {
-    var el = document.getElementById('toast');
-    if (!el) return;
-    el.textContent = m;
-    el.classList.remove('hidden');
-    clearTimeout(el._t);
-    el._t = setTimeout(function() { el.classList.add('hidden'); }, 2400);
-  }
+var au=document.createElement('audio');au.loop=true;au.preload='metadata';au.setAttribute('playsinline','');au.setAttribute('webkit-playsinline','');document.body.appendChild(au);
+var ti=0,pl=false,bp=0,lb=0;
+function mDate(){var n=new Date(),m=new Date(n.getTime()+(n.getTimezoneOffset()+180)*60000);return m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0')+'-'+String(m.getDate()).padStart(2,'0');}
+function gTracks(){if(!cfg.dailyTracks)return new Array(cfg.fallbackTrack);if(adm)return cfg.dailyTracks;var d=mDate(),l=cfg.dailyTracks.filter(function(t){return t.date<=d;});return l.length?l:new Array(cfg.fallbackTrack);}
+function pUI(s){pl=s;document.getElementById('playIcon').textContent=s?'❚❚':'▶';var d=document.getElementById('vinylDisc');s?d.classList.add('spinning'):d.classList.remove('spinning');}
+function pAu(){var fb=(cfg.fallbackTrack&&cfg.fallbackTrack.file)||'music.mp3',p=au.play();if(p&&p.then)p.then(function(){pUI(true);}).catch(function(){if(au.src.indexOf(fb)===-1){au.src='./'+fb;au.play().then(function(){pUI(true);}).catch(function(){toast('Нажми ещё раз ▶ 🎵');});}else toast('Нажми ещё раз ▶ 🎵');});}
+function lTr(i,a){var l=gTracks();ti=Math.max(0,Math.min(l.length-1,i));var t=l[ti];document.getElementById('trackBadge').textContent=t.label||'Трек дня';document.getElementById('trackTitle').textContent=t.title;document.getElementById('trackNote').textContent=t.note;document.getElementById('prevTrackBtn').disabled=ti<=0;document.getElementById('nextTrackBtn').disabled=ti>=l.length-1;var c=document.getElementById('vinylCover');if(t.cover){c.src='./'+t.cover;c.classList.remove('hidden');c.onerror=function(){c.classList.add('hidden');};}else c.classList.add('hidden');au.pause();pUI(false);au.src='./'+t.file;au.onerror=function(){var fb=(cfg.fallbackTrack&&cfg.fallbackTrack.file)||'music.mp3';if(au.src.indexOf(fb)===-1){au.src='./'+fb;if(a)pAu();}};if(a)pAu();}
 
-  var cfg = window.APP_CONFIG || {};
-  var adminMode = !!cfg.previewAll;
+document.getElementById('playBtn').onclick=function(){buzz('heavy');au.paused?pAu():(au.pause(),pUI(false));};
+document.getElementById('prevTrackBtn').onclick=function(){if(ti>0){buzz('medium');lTr(ti-1,true);}};
+document.getElementById('nextTrackBtn').onclick=function(){if(ti<gTracks().length-1){buzz('medium');lTr(ti+1,true);}};
+lTr(adm?0:gTracks().length-1,false);
 
-  var admBtn = document.createElement('button');
-  admBtn.textContent = adminMode ? '🔓 Админка: ВСЁ ОТКРЫТО' : '⚙️ Админка';
-  admBtn.style.cssText = 'position:fixed;bottom:calc(12px + env(safe-area-inset-bottom, 0px));right:14px;z-index:99;background:rgba(255,209,102,0.2);border:1px solid #ffd166;color:#ffe8a3;font-size:11px;padding:5px 10px;border-radius:12px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)';
-  if (cfg.adminBtn === false) admBtn.style.display = 'none';
-  document.body.appendChild(admBtn);
+function sMood(){if(!cfg.moodCheck)return;var k='mood_'+mDate();if(localStorage.getItem(k)&&!adm)return;var c=document.getElementById('moodCard'),o=document.getElementById('moodOptions'),r=document.getElementById('moodReply');document.getElementById('moodQuestion').textContent=cfg.moodCheck.question;o.innerHTML='';r.classList.add('hidden');o.classList.remove('hidden');c.classList.remove('hidden');c.style.opacity='1';cfg.moodCheck.options.forEach(function(x){var b=document.createElement('button');b.type='button';b.className='mood-btn';b.textContent=x.label;b.onclick=function(){buzz('ok');localStorage.setItem(k,x.label);o.classList.add('hidden');r.textContent=x.reply;r.classList.remove('hidden');setTimeout(function(){c.style.opacity='0';setTimeout(function(){c.classList.add('hidden');},400);},2800);};o.appendChild(b);});}
+sMood();
 
-  admBtn.onclick = function() {
-    adminMode = !adminMode;
-    if (window.APP_CONFIG) window.APP_CONFIG.previewAll = adminMode;
-    buzz('heavy');
-    admBtn.textContent = adminMode ? '🔓 Админка: ВСЁ ОТКРЫТО' : '⚙️ Админка: ПО ДАТАМ';
-    toast(adminMode ? 'Все дни и капсула открыты ✨' : 'Строгий режим по времени Минска 🔒');
-    renderCards();
-    tick();
-    if (adminMode) showMood();
-  };
+var md=document.getElementById('modalOverlay'),tt=null,aid='',al='';
+function oMod(id,d,t,x,q){clearInterval(tt);aid=id;al=d;document.getElementById('modalDate').textContent=d;document.getElementById('modalTitle').textContent=t;var m=document.getElementById('modalText'),rb=document.getElementById('modalReplyBox');md.classList.remove('hidden');m.textContent='';if(q){rb.classList.remove('hidden');document.getElementById('modalQuestion').textContent=q;document.getElementById('modalInput').value=localStorage.getItem('ans_'+id)||'';}else rb.classList.add('hidden');var i=0;tt=setInterval(function(){i++;m.textContent=x.slice(0,i);if(i>=x.length)clearInterval(tt);},20);}
+document.getElementById('modalClose').onclick=function(){buzz('light');clearInterval(tt);md.classList.add('hidden');};
+document.getElementById('modalSendBtn').onclick=function(){var v=document.getElementById('modalInput').value.trim();if(!v){buzz('light');toast('Напиши пару слов ✨');return;}buzz('ok');localStorage.setItem('ans_'+aid,v);var msg='💌 Ответ ('+al+'):\n'+v;if(cfg.myUsername&&cfg.myUsername.indexOf('впиши')===-1){var u='https://'+'t.me/'+cfg.myUsername+'?text='+encodeURIComponent(msg);tg&&tg.openTelegramLink?tg.openTelegramLink(u):window.open(u,'_blank');}else toast('Ответ сохранён 🧡');};
 
-  function minskDate() {
-    var n = new Date(), m = new Date(n.getTime() + (n.getTimezoneOffset() + 180) * 60000);
-    return m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0') + '-' + String(m.getDate()).padStart(2, '0');
-  }
+function rCards(){var g=document.getElementById('cardsGrid');g.innerHTML='';var now=Date.now();(cfg.cards||new Array()).forEach(function(c){var ok=adm||now>=new Date(c.unlockDate).getTime(),op=localStorage.getItem('op_'+c.id)==='1',d=document.createElement('div');d.className='day-card '+(ok?(op?'opened':'unlocked'):'locked');d.innerHTML='<div class="card-icon">'+(ok?(op?'🎄':'🎁'):'🔒')+'</div><div class="card-date">'+c.dateLabel.replace(' декабря',' дек')+'</div><div class="card-sub">'+(ok?'Открыть':'00:00')+'</div>';d.onclick=function(){if(!ok){buzz('light');toast('Откроется '+c.dateLabel+' в 00:00 ✨');return;}buzz('medium');localStorage.setItem('op_'+c.id,'1');rCards();oMod(c.id,c.dateLabel,c.title,c.text,c.question);};g.appendChild(d);});}
+rCards();
 
-  function showMood() {
-    if (!cfg.moodCheck) return;
-    var k = 'mood_' + minskDate();
-    if (localStorage.getItem(k) && !adminMode) return;
-    var card = document.getElementById('moodCard'), optEl = document.getElementById('moodOptions'), repEl = document.getElementById('moodReply');
-    document.getElementById('moodQuestion').textContent = cfg.moodCheck.question;
-    optEl.innerHTML = ''; repEl.classList.add('hidden'); optEl.classList.remove('hidden');
-    card.classList.remove('hidden'); card.style.opacity = '1';
-    cfg.moodCheck.options.forEach(function(o) {
-      var b = document.createElement('button'); b.className = 'mood-btn'; b.textContent = o.label;
-      b.onclick = function() {
-        buzz('success'); localStorage.setItem(k, o.label); optEl.classList.add('hidden');
-        repEl.textContent = o.reply; repEl.classList.remove('hidden');
-        setTimeout(function() { card.style.opacity = '0'; setTimeout(function() { card.classList.add('hidden'); }, 400); }, 3000);
-      };
-      optEl.appendChild(b);
-    });
-  }
-  showMood();
+var tTs=new Date(cfg.targetDate||'2027-01-01T00:00:00+03:00').getTime(),sTs=new Date('2026-12-27T00:00:00+03:00').getTime();
+function tick(){var now=Date.now(),df=tTs-now,rd=df<=0,p=rd?100:Math.max(0,Math.min(100,((now-sTs)/(tTs-sTs))*100));document.getElementById('progressFill').style.width=p.toFixed(1)+'%';var b=document.getElementById('capsuleBtn'),el=document.getElementById('timerDisplay');if(rd){document.getElementById('capsuleLabel').textContent='С Новым 2027 годом! 🎆';el.textContent='00 : 00 : 00 : 00';b.className='capsule-btn ready';b.textContent='🎁 Открыть новогоднюю капсулу';return;}var d=Math.floor(df/86400000),h=Math.floor((df%86400000)/3600000),m=Math.floor((df%3600000)/60000),s=Math.floor((df%60000)/1000);el.textContent=String(d).padStart(2,'0')+' : '+String(h).padStart(2,'0')+' : '+String(m).padStart(2,'0')+' : '+String(s).padStart(2,'0');b.className=adm?'capsule-btn ready':'capsule-btn locked';b.textContent=adm?'🎁 Открыть капсулу 2027 (Админ)':'🔒 Откроется в 00:00 1 января';}
+setInterval(tick,250);tick();
 
-  var modal = document.getElementById('modalOverlay'), tTimer = null, actId = '', actLbl = '';
-  function openModal(id, d, t, txt, q) {
-    clearInterval(tTimer); actId = id; actLbl = d;
-    document.getElementById('modalDate').textContent = d; document.getElementById('modalTitle').textContent = t;
-    var m = document.getElementById('modalText'), rBox = document.getElementById('modalReplyBox');
-    modal.classList.remove('hidden'); m.textContent = '';
-    if (q) { rBox.classList.remove('hidden'); document.getElementById('modalQuestion').textContent = q; document.getElementById('modalInput').value = localStorage.getItem('ans_' + id) || ''; }
-    else rBox.classList.add('hidden');
-    var i = 0;
-    tTimer = setInterval(function() { i++; m.textContent = txt.slice(0, i); if (i >= txt.length) clearInterval(tTimer); }, 20);
-  }
-  document.getElementById('modalClose').onclick = function() { buzz('light'); clearInterval(tTimer); modal.classList.add('hidden'); };
-  document.getElementById('modalSendBtn').onclick = function() {
-    var val = document.getElementById('modalInput').value.trim();
-    if (!val) { buzz('light'); toast('Напиши пару слов ✨'); return; }
-    buzz('success'); localStorage.setItem('ans_' + actId, val);
-    var msg = '💌 Ответ (' + actLbl + '):\n' + val;
-    if (cfg.myUsername && cfg.myUsername.indexOf('впиши') === -1) {
-      var u = 'https://' + 't.me/' + cfg.myUsername + '?text=' + encodeURIComponent(msg);
-      if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else window.open(u, '_blank');
-    } else toast('Ответ сохранён 🧡');
-  };
+document.getElementById('capsuleBtn').onclick=function(){if(!adm&&Date.now()<tTs){buzz('light');toast('Откроется ровно под бой курантов 🥂');return;}buzz('ok');var f=cfg.finalCapsule||{};oMod('final2027',f.dateLabel||'2027',f.title||'С Новым годом!',f.text||'',f.question);};
+ab.onclick=function(){adm=!adm;buzz('heavy');ab.textContent=adm?'🔓 Админ: ВСЁ ОТКРЫТО':'⚙️ Админ: ПО ВРЕМЕНИ';toast(adm?'Все дни, треки и капсула открыты ✨':'Строгий режим по времени Минска 🔒');lTr(adm?0:gTracks().length-1,pl);rCards();tick();if(adm)sMood();};
 
-  function renderCards() {
-    var grid = document.getElementById('cardsGrid'); grid.innerHTML = ''; var now = Date.now();
-    (cfg.cards || new Array()).forEach(function(c) {
-      var ok = adminMode || now >= new Date(c.unlockDate).getTime();
-      var op = localStorage.getItem('op_' + c.id) === '1';
-      var d = document.createElement('div'); d.className = 'day-card ' + (ok ? (op ? 'opened' : 'unlocked') : 'locked');
-      var ic = document.createElement('div'); ic.className = 'card-icon'; ic.textContent = ok ? (op ? '🎄' : '🎁') : '🔒';
-      var dt = document.createElement('div'); dt.className = 'card-date'; dt.textContent = c.dateLabel.replace(' декабря', ' дек');
-      var sb = document.createElement('div'); sb.className = 'card-sub'; sb.textContent = ok ? 'Открыть' : '00:00';
-      d.appendChild(ic); d.appendChild(dt); d.appendChild(sb);
-      d.onclick = function() {
-        if (!ok) { buzz('light'); toast('Откроется ' + c.dateLabel + ' в 00:00 ✨'); return; }
-        buzz('medium'); localStorage.setItem('op_' + c.id, '1'); renderCards(); openModal(c.id, c.dateLabel, c.title, c.text, c.question);
-      };
-      grid.appendChild(d);
-    });
-  }
-  renderCards();
-
-  var targetTs = new Date(cfg.targetDate || '2027-01-01T00:00:00+03:00').getTime();
-  var startTs = new Date('2026-12-27T00:00:00+03:00').getTime();
-  function tick() {
-    var now = Date.now(), diff = targetTs - now, ready = diff <= 0;
-    var pct = ready ? 100 : Math.max(0, Math.min(100, ((now - startTs) / (targetTs - startTs)) * 100));
-    document.getElementById('progressFill').style.width = pct.toFixed(1) + '%';
-    var btn = document.getElementById('capsuleBtn'), el = document.getElementById('timerDisplay');
-    if (ready) {
-      document.getElementById('capsuleLabel').textContent = 'С Новым 2027 годом! 🎆';
-      el.textContent = '00 : 00 : 00 : 00'; btn.className = 'capsule-btn ready'; btn.textContent = '🎁 Открыть новогоднюю капсулу';
-      return;
-    }
-    var d = Math.floor(diff / 86400000), h = Math.floor((diff % 86400000) / 3600000), m = Math.floor((diff % 3600000) / 60000), s = Math.floor((diff % 60000) / 1000);
-    el.textContent = String(d).padStart(2, '0') + ' : ' + String(h).padStart(2, '0') + ' : ' + String(m).padStart(2, '0') + ' : ' + String(s).padStart(2, '0');
-    btn.className = adminMode ? 'capsule-btn ready' : 'capsule-btn locked';
-    btn.textContent = adminMode ? '🎁 Открыть капсулу 2027 (Админ)' : '🔒 Откроется в 00:00 1 января';
-  }
-  setInterval(tick, 250); tick();
-
-  document.getElementById('capsuleBtn').onclick = function() {
-    if (!adminMode && Date.now() < targetTs) { buzz('light'); toast('Капсула откроется ровно под бой курантов 🥂'); return; }
-    buzz('success'); var fc = cfg.finalCapsule || {};
-    openModal('final2027', fc.dateLabel || '2027', fc.title || 'С Новым годом!', fc.text || '', fc.question);
-  };
-
-  var cv = document.getElementById('bgCanvas'), ctx = cv.getContext('2d'), W = 0, H = 0, dpr = Math.min(window.devicePixelRatio || 1, 3);
-  function rsz() {
-    W = window.innerWidth; H = window.innerHeight;
-    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-  }
-  window.onresize = rsz; rsz();
-  var snow = new Array(), lights = new Array();
-  for (var i = 0; i < 45; i++) snow.push({ x: Math.random() * W, y: Math.random() * H, r: 1.2 + Math.random() * 2.5, v: 0.4 + Math.random() * 0.8 });
-  for (var j = 0; j < 18; j++) lights.push({ x: Math.random() * W, y: Math.random() * H, r: 28 + Math.random() * 50, p: Math.random() * 6.28, c: j % 3 });
-
-  function draw(ts) {
-    var t = ts * 0.001, mp = window.MusicPulse || { active: false, beat: 0, vocal: 0 };
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    var g = ctx.createRadialGradient(W * 0.5, H * 0.35, 10, W * 0.5, H * 0.5, H * 0.9);
-    g.addColorStop(0, '#0a221a'); g.addColorStop(1, '#030a08'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    for (var k = 0; k < lights.length; k++) {
-      var b = lights[k], rad = b.r * (1 + Math.sin(t + b.p) * 0.1 + mp.beat * 0.25);
-      var gr = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, rad);
-      var col = b.c === 0 ? '255,209,102' : (b.c === 1 ? '230,57,70' : '46,196,182');
-      gr.addColorStop(0, 'rgba(' + col + ',' + (0.12 + mp.beat * 0.08) + ')'); gr.addColorStop(1, 'rgba(' + col + ',0)');
-      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(b.x, b.y, rad, 0, 6.283); ctx.fill();
-    }
-    ctx.save(); ctx.shadowColor = '#ffd166'; ctx.shadowBlur = 12 + mp.beat * 14; ctx.beginPath();
-    for (var s = 0; s <= 60; s++) {
-      var r = s / 60, x = r * W, fade = Math.sin(r * 3.14159);
-      var y = (H - 135) + Math.sin(r * 9 + t * (mp.active ? 6 : 2)) * (mp.active ? (12 + mp.vocal * 22) : 5) * fade;
-      if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    }
-    ctx.lineWidth = 2.2; ctx.strokeStyle = 'rgba(255,209,102,' + (0.6 + mp.beat * 0.4) + ')'; ctx.stroke(); ctx.restore();
-    ctx.fillStyle = 'rgba(255,250,240,0.75)';
-    for (var q = 0; q < snow.length; q++) {
-      var p = snow[q]; p.y += p.v * (1 + mp.beat * 0.5); p.x += Math.sin(t + p.y * 0.02) * 0.35;
-      if (p.y > H) { p.y = -5; p.x = Math.random() * W; }
-Используйте код с осторожностью.
-ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
+var cv=document.getElementById('bgCanvas'),cx=cv.getContext('2d'),W=0,H=0;
+function rsz(){W=cv.width=window.innerWidth;H=cv.height=window.innerHeight;}window.onresize=rsz;rsz();
+var sn=new Array(),lg=new Array();
+for(var i=0;i<38;i++)sn.push({x:Math.random()*W,y:Math.random()*H,r:1.5+Math.random()*2,v:0.5+Math.random()*0.7});
+for(var j=0;j<14;j++)lg.push({x:Math.random()*W,y:Math.random()*H,r:35+Math.random()*45,p:Math.random()*6,c:j%3});
+function draw(ts){
+  var t=ts*0.001;if(pl&&!au.paused){var bt=((au.currentTime||t)*2.15)%1;if(bt<0.16&&ts-lb>430){lb=ts;buzz('light');}bp=Math.max(0,1-bt*2.5);}else bp*=0.85;
+  var g=cx.createRadialGradient(W*0.5,H*0.35,10,W*0.5,H*0.5,H*0.9);g.addColorStop(0,'#0a221a');g.addColorStop(1,'#030a08');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  for(var k=0;k<lg.length;k++){var b=lg[k],rd=b.r*(1+Math.sin(t+b.p)*0.1+bp*0.25),gr=cx.createRadialGradient(b.x,b.y,0,b.x,b.y,rd),cl=b.c===0?'255,209,102':(b.c===1?'230,57,70':'46,196,182');gr.addColorStop(0,'rgba('+cl+','+(0.12+bp*0.08)+')');gr.addColorStop(1,'rgba('+cl+',0)');cx.fillStyle=gr;cx.beginPath();cx.arc(b.x,b.y,rd,0,6.283);cx.fill();}
+  cx.save();cx.shadowColor='#ffd166';cx.shadowBlur=12+bp*14;cx.beginPath();
+  for(var s=0;s<=45;s++){var r=s/45,x=r*W,fd=Math.sin(r*3.14159),y=(H-135)+Math.sin(r*9+t*(pl?6:2))*(pl?(12+bp*20):5)*fd;s===0?cx.moveTo(x,y):cx.lineTo(x,y);}
+  cx.lineWidth=2.2;cx.strokeStyle='rgba(255,209,102,'+(0.6+bp*0.4)+')';cx.stroke();cx.restore();
+  cx.fillStyle='rgba(255,250,240,0.75)';
+  for(var q=0;q<sn.length;q++){var p=sn[q];p.y+=p.v*(1+bp*0.5);p.x+=Math.sin(t+p.y*0.02)*0.35;if(p.y>H){p.y=-5;p.x=Math.random()*W;}cx.beginPath();cx.arc(p.x,p.y,p.r,0,6.283);cx.fill();}
+  requestAnimationFrame(draw);
 }
 requestAnimationFrame(draw);
-}
-requestAnimationFrame(draw);
-})();
