@@ -1,5 +1,5 @@
 window.APP_CONFIG = {
-  myUsername: 'Extazz000',
+  myUsername: 'впиши_свой_ник_без_собачки',
   previewAll: true,
   adminBtn: true,
   targetDate: '2027-01-01T00:00:00+03:00',
