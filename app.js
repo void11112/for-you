@@ -1,30 +1,12 @@
-window.onerror = function(m, u, l) {
-  var b = document.createElement('div');
-  b.style.cssText = 'position:fixed;top:10px;left:10px;right:10px;background:#2a1208;color:#ffb84d;border:1px solid #ffb84d;padding:10px;border-radius:10px;font-family:monospace;font-size:12px;z-index:99999';
-  b.textContent = 'Ошибка (' + l + '): ' + m;
-  document.body.appendChild(b);
-};
 var tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); if (tg.disableVerticalSwipes) tg.disableVerticalSwipes(); }
 function buzz(s) { if (tg && tg.HapticFeedback) try { tg.HapticFeedback.impactOccurred(s || 'light'); } catch (e) {} }
 function showToast(msg) {
   var el = document.getElementById('toast'); if (!el) return;
-  el.textContent = msg; el.classList.remove('hidden');
-  clearTimeout(el._t); el._t = setTimeout(function() { el.classList.add('hidden'); }, 2600);
+  el.textContent = msg; el.classList.remove('hidden'); clearTimeout(el._t);
+  el._t = setTimeout(function() { el.classList.add('hidden'); }, 2600);
 }
-var testMode = location.search.indexOf('test=1') !== -1;
-var testBtn = document.createElement('button');
-testBtn.textContent = '👁 Тест';
-testBtn.style.cssText = 'position:fixed;bottom:8px;right:10px;z-index:9999;background:rgba(255,184,77,0.18);border:1px solid rgba(255,184,77,0.45);color:#ffd89b;font-size:11px;padding:4px 9px;border-radius:10px;cursor:pointer';
-if (typeof APP_CONFIG !== 'undefined' && APP_CONFIG.hideTestBtn) testBtn.style.display = 'none';
-document.body.appendChild(testBtn);
-testBtn.addEventListener('click', function() {
-  testMode = !testMode; buzz('heavy');
-  testBtn.textContent = testMode ? '🔓 Тест ВКЛ' : '👁 Тест';
-  showToast(testMode ? 'Открыты все карточки, треки и капсула 2027 ✨' : 'Обычный режим с таймером 🔒');
-  loadTrack(getTracks().length - 1, isPlaying); renderCards(); updateTimer();
-  if (testMode) initMood();
-});
+var testMode = !!APP_CONFIG.previewAll;
 var audio = new Audio(); audio.loop = true; audio.preload = 'auto'; audio.setAttribute('playsinline', '');
 var audioCtx = null, analyser = null, freqData = null, timeData = null;
 var isPlaying = false, bassPulse = 0, vocalPulse = 0, highPulse = 0, avgBass = 0.45, lastBuzz = 0;
@@ -79,7 +61,7 @@ playBtn.addEventListener('click', function() {
 });
 prevBtn.addEventListener('click', function() { if (tIdx > 0) { buzz('light'); loadTrack(tIdx - 1, isPlaying); } });
 nextBtn.addEventListener('click', function() { if (tIdx < tracks.length - 1) { buzz('light'); loadTrack(tIdx + 1, isPlaying); } });
-loadTrack(tracks.length - 1, false);
+loadTrack(0, false);
 function initMood() {
   var k = 'mood_' + getMinskDate(); if (localStorage.getItem(k) && !testMode) return;
   var card = document.getElementById('moodCard'), optEl = document.getElementById('moodOptions'), repEl = document.getElementById('moodReply');
@@ -96,17 +78,28 @@ function initMood() {
   });
 }
 initMood();
-(function() {
-  var lbl = document.querySelector('.section-label'); if (!lbl) return;
-  var full = lbl.textContent.trim(); lbl.textContent = ''; var k = 0;
-  var id = setInterval(function() { k++; lbl.innerHTML = full.slice(0, k) + (k < full.length ? '<span class="typing-cursor">▍</span>' : ''); if (k >= full.length) clearInterval(id); }, 55);
-})();
-var modal = document.getElementById('modalOverlay'), typeTimer = null;
-function openModal(d, t, txt) {
-  clearInterval(typeTimer); document.getElementById('modalDate').textContent = d; document.getElementById('modalTitle').textContent = t;
-  var m = document.getElementById('modalText'); modal.classList.remove('hidden'); m.textContent = ''; var i = 0;
+var modal = document.getElementById('modalOverlay'), typeTimer = null, activeCardId = '', activeLabel = '';
+var replyBox = document.getElementById('modalReplyBox'), replyQ = document.getElementById('modalQuestion');
+var replyInput = document.getElementById('modalInput'), replyBtn = document.getElementById('modalSendBtn');
+function openModal(id, d, t, txt, q) {
+  clearInterval(typeTimer); activeCardId = id; activeLabel = d;
+  document.getElementById('modalDate').textContent = d; document.getElementById('modalTitle').textContent = t;
+  var m = document.getElementById('modalText'); modal.classList.remove('hidden'); m.textContent = '';
+  if (q) { replyBox.classList.remove('hidden'); replyQ.textContent = q; replyInput.value = localStorage.getItem('ans_' + id) || ''; }
+  else replyBox.classList.add('hidden');
+  var i = 0;
   typeTimer = setInterval(function() { i++; m.innerHTML = txt.slice(0, i) + (i < txt.length ? '<span class="typing-cursor">▍</span>' : ''); if (i >= txt.length) clearInterval(typeTimer); }, 24);
 }
+replyBtn.addEventListener('click', function() {
+  var val = replyInput.value.trim();
+  if (!val) { buzz('light'); showToast('Сначала напиши пару слов ✨'); return; }
+  buzz('heavy'); localStorage.setItem('ans_' + activeCardId, val);
+  var msg = '💌 Ответ (' + activeLabel + '):\n' + val;
+  if (APP_CONFIG.myUsername && APP_CONFIG.myUsername.indexOf('впиши') === -1) {
+    var link = 'https://t.me' + APP_CONFIG.myUsername + '?text=' + encodeURIComponent(msg);
+    if (tg && tg.openTelegramLink) tg.openTelegramLink(link); else window.open(link, '_blank');
+  } else showToast('Ответ сохранён 🧡 (впиши свой ник в config.js для отправки в ЛС)');
+});
 document.getElementById('modalClose').addEventListener('click', function() { buzz('light'); clearInterval(typeTimer); modal.classList.add('hidden'); });
 modal.addEventListener('click', function(e) { if (e.target === modal) { clearInterval(typeTimer); modal.classList.add('hidden'); } });
 var cardsGrid = document.getElementById('cardsGrid');
@@ -118,7 +111,7 @@ function renderCards() {
     d.innerHTML = '<div class="card-icon">' + (ok ? (op ? '🧡' : '✨') : '🔒') + '</div><div class="card-date">' + c.dateLabel.replace(' декабря', ' дек') + '</div><div class="card-sub">' + (ok ? 'Открыть' : '00:00') + '</div>';
     d.addEventListener('click', function() {
       if (!ok) { buzz('light'); showToast('Карточка «' + c.dateLabel + '» откроется ровно в 00:00 ✨'); return; }
-      buzz('medium'); localStorage.setItem('op_' + c.id, '1'); renderCards(); openModal(c.dateLabel, c.title, c.text);
+      buzz('medium'); localStorage.setItem('op_' + c.id, '1'); renderCards(); openModal(c.id, c.dateLabel, c.title, c.text, c.question);
     });
     cardsGrid.appendChild(d);
   });
@@ -128,23 +121,24 @@ var timerEl = document.getElementById('timerDisplay'), progEl = document.getElem
 var capBtn = document.getElementById('capsuleBtn'), capLbl = document.getElementById('capsuleLabel');
 var targetTs = new Date(APP_CONFIG.targetDate).getTime(), startTs = new Date('2026-12-27T00:00:00+03:00').getTime(), lastCnt = -1;
 function updateTimer() {
-  var now = Date.now(), diff = targetTs - now, ready = testMode || diff <= 0;
+  var now = Date.now(), diff = targetTs - now, ready = diff <= 0;
   var cnt = APP_CONFIG.cards.filter(function(c) { return testMode || now >= new Date(c.unlockDate).getTime(); }).length;
   if (cnt !== lastCnt) { lastCnt = cnt; renderCards(); }
   progEl.style.width = (ready ? 100 : Math.max(0, Math.min(100, ((now - startTs) / (targetTs - startTs)) * 100))).toFixed(1) + '%';
   if (ready) {
-    capLbl.textContent = testMode ? 'Тестовый режим • 2027' : 'С Новым 2027 годом! 🎆';
-    timerEl.textContent = '00 : 00 : 00 : 00'; capBtn.className = 'capsule-btn ready'; capBtn.textContent = '✨ Открыть новогоднюю капсулу'; return;
+    capLbl.textContent = 'С Новым 2027 годом! 🎆'; timerEl.textContent = '00 : 00 : 00 : 00';
+    capBtn.className = 'capsule-btn ready'; capBtn.textContent = '✨ Открыть новогоднюю капсулу'; return;
   }
   var d = Math.floor(diff / 86400000), h = Math.floor((diff % 86400000) / 3600000), m = Math.floor((diff % 3600000) / 60000), s = Math.floor((diff % 60000) / 1000);
   timerEl.textContent = String(d).padStart(2, '0') + ' : ' + String(h).padStart(2, '0') + ' : ' + String(m).padStart(2, '0') + ' : ' + String(s).padStart(2, '0');
+  if (testMode) { capBtn.className = 'capsule-btn ready'; capBtn.textContent = '✨ Открыть капсулу 2027 (Предпросмотр)'; }
 }
 setInterval(updateTimer, 500); updateTimer();
 capBtn.addEventListener('click', function() {
+  if (!testMode && Date.now() < targetTs) { buzz('light'); spawnBurst(window.innerWidth * 0.5, window.innerHeight - 90, 14); showToast('Тсс... Капсула откроется ровно под бой курантов 🥂'); return; }
+  buzz('heavy'); spawnBurst(window.innerWidth * 0.5, window.innerHeight * 0.5, 45);
 Используйте код с осторожностью.
-if (!testMode && Date.now() < targetTs) { buzz('light'); spawnBurst(window.innerWidth * 0.5, window.innerHeight - 90, 14); showToast('Тсс... Капсула откроется ровно под бой курантов 🥂'); return; }
-buzz('heavy'); spawnBurst(window.innerWidth * 0.5, window.innerHeight * 0.5, 45);
-openModal(APP_CONFIG.finalCapsule.dateLabel, APP_CONFIG.finalCapsule.title, APP_CONFIG.finalCapsule.text);
+openModal('final2027', APP_CONFIG.finalCapsule.dateLabel, APP_CONFIG.finalCapsule.title, APP_CONFIG.finalCapsule.text, APP_CONFIG.finalCapsule.question);
 });
 var canvas = document.getElementById('bgCanvas'), ctx = canvas.getContext('2d'), W = window.innerWidth, H = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
 function resize() { W = window.innerWidth; H = window.innerHeight; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
