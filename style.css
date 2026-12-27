@@ -114,7 +114,7 @@ html, body {
 .reply-question { font-size: 13px; font-weight: 600; color: var(--gold-soft); margin-bottom: 8px; line-height: 1.4; }
 .reply-input {
   width: 100%; background: rgba(3, 12, 9, 0.8); border: 1px solid rgba(255, 209, 102, 0.4);
-  border-radius: 12px; padding: 10px; color: #fff; font-family: inherit; font-size: 14px;
+  border-radius: 12px; padding: 10px; color: #fff; font-family: inherit; font-size: 16px;
   resize: none; outline: none; user-select: text; -webkit-user-select: text;
 }
 .reply-send-btn {
