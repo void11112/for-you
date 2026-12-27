@@ -6,7 +6,7 @@ function showToast(msg) {
   el.textContent = msg; el.classList.remove('hidden'); clearTimeout(el._t);
   el._t = setTimeout(function() { el.classList.add('hidden'); }, 2600);
 }
-var testMode = !!APP_CONFIG.previewAll;
+var testMode = typeof APP_CONFIG !== 'undefined' && !!APP_CONFIG.previewAll;
 var audio = new Audio(); audio.loop = true; audio.preload = 'auto'; audio.setAttribute('playsinline', '');
 var audioCtx = null, analyser = null, freqData = null, timeData = null;
 var isPlaying = false, bassPulse = 0, vocalPulse = 0, highPulse = 0, avgBass = 0.45, lastBuzz = 0;
@@ -29,7 +29,7 @@ function getTracks() {
   var l = APP_CONFIG.dailyTracks.filter(function(t) { return t.date <= td; });
   return l.length ? l : new Array(APP_CONFIG.fallbackTrack);
 }
-var tracks = getTracks(), tIdx = tracks.length - 1;
+var tracks = getTracks(), tIdx = 0;
 var playBtn = document.getElementById('playBtn'), playIcon = document.getElementById('playIcon');
 var vinylDisc = document.getElementById('vinylDisc'), vinylCover = document.getElementById('vinylCover');
 var trackBadge = document.getElementById('trackBadge'), trackTitle = document.getElementById('trackTitle');
@@ -61,7 +61,7 @@ playBtn.addEventListener('click', function() {
 });
 prevBtn.addEventListener('click', function() { if (tIdx > 0) { buzz('light'); loadTrack(tIdx - 1, isPlaying); } });
 nextBtn.addEventListener('click', function() { if (tIdx < tracks.length - 1) { buzz('light'); loadTrack(tIdx + 1, isPlaying); } });
-loadTrack(0, false);
+loadTrack(testMode ? 0 : tracks.length - 1, false);
 function initMood() {
   var k = 'mood_' + getMinskDate(); if (localStorage.getItem(k) && !testMode) return;
   var card = document.getElementById('moodCard'), optEl = document.getElementById('moodOptions'), repEl = document.getElementById('moodReply');
@@ -96,7 +96,8 @@ replyBtn.addEventListener('click', function() {
   buzz('heavy'); localStorage.setItem('ans_' + activeCardId, val);
   var msg = '💌 Ответ (' + activeLabel + '):\n' + val;
   if (APP_CONFIG.myUsername && APP_CONFIG.myUsername.indexOf('впиши') === -1) {
-    var link = 'https://t.me' + APP_CONFIG.myUsername + '?text=' + encodeURIComponent(msg);
+    var base = 'https://' + 't.me/';
+    var link = base + APP_CONFIG.myUsername + '?text=' + encodeURIComponent(msg);
     if (tg && tg.openTelegramLink) tg.openTelegramLink(link); else window.open(link, '_blank');
   } else showToast('Ответ сохранён 🧡 (впиши свой ник в config.js для отправки в ЛС)');
 });
@@ -136,8 +137,8 @@ function updateTimer() {
 setInterval(updateTimer, 500); updateTimer();
 capBtn.addEventListener('click', function() {
   if (!testMode && Date.now() < targetTs) { buzz('light'); spawnBurst(window.innerWidth * 0.5, window.innerHeight - 90, 14); showToast('Тсс... Капсула откроется ровно под бой курантов 🥂'); return; }
-  buzz('heavy'); spawnBurst(window.innerWidth * 0.5, window.innerHeight * 0.5, 45);
 Используйте код с осторожностью.
+buzz('heavy'); spawnBurst(window.innerWidth * 0.5, window.innerHeight * 0.5, 45);
 openModal('final2027', APP_CONFIG.finalCapsule.dateLabel, APP_CONFIG.finalCapsule.title, APP_CONFIG.finalCapsule.text, APP_CONFIG.finalCapsule.question);
 });
 var canvas = document.getElementById('bgCanvas'), ctx = canvas.getContext('2d'), W = window.innerWidth, H = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
