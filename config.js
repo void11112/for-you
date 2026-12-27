@@ -1,5 +1,5 @@
 const APP_CONFIG = {
-  myUsername: 'впиши_свой_ник_без_собачки',
+  myUsername: 'Extazzy000',
   hideTestBtn: false,
   targetDate: '2027-01-01T00:00:00+03:00',
 
