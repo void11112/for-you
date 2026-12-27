@@ -18,13 +18,15 @@ function lTr(i,auto){
   var c=document.getElementById('vinylCover');
   if(t.cover){c.src='./'+t.cover;c.classList.remove('hidden');c.onerror=function(){c.classList.add('hidden');};}else c.classList.add('hidden');
   setUI(auto);
-  window.BeatEngine.loadAndPlay('./'+t.file,auto);
+  if(window.BeatEngine)window.BeatEngine.loadAndPlay('./'+t.file,auto);
 }
 
 document.getElementById('playBtn').onclick=function(){
   var t=gTr()[ti];
-  var on=window.BeatEngine.toggle('./'+t.file);
-  setUI(on);
+  if(window.BeatEngine){
+    var on=window.BeatEngine.toggle('./'+t.file);
+    setUI(on);
+  }
 };
 document.getElementById('prevTrackBtn').onclick=function(){if(ti>0){buzz('medium');lTr(ti-1,true);}};
 document.getElementById('nextTrackBtn').onclick=function(){if(ti<gTr().length-1){buzz('medium');lTr(ti+1,true);}};
@@ -36,7 +38,33 @@ sMood();
 var md=document.getElementById('modalOverlay'),tt=null,aid='',al='';
 function oMod(id,d,t,x,q){clearInterval(tt);aid=id;al=d;document.getElementById('modalDate').textContent=d;document.getElementById('modalTitle').textContent=t;var m=document.getElementById('modalText'),rb=document.getElementById('modalReplyBox');md.classList.remove('hidden');m.textContent='';if(q){rb.classList.remove('hidden');document.getElementById('modalQuestion').textContent=q;document.getElementById('modalInput').value=localStorage.getItem('ans_'+id)||'';}else rb.classList.add('hidden');var i=0;tt=setInterval(function(){i++;m.textContent=x.slice(0,i);if(i>=x.length)clearInterval(tt);},20);}
 document.getElementById('modalClose').onclick=function(){buzz('light');clearInterval(tt);md.classList.add('hidden');};
-document.getElementById('modalSendBtn').onclick=function(){var v=document.getElementById('modalInput').value.trim();if(!v){buzz('light');toast('Напиши пару слов ✨');return;}buzz('ok');localStorage.setItem('ans_'+aid,v);var msg='💌 Ответ ('+al+'):\n'+v;if(cfg.myUsername&&cfg.myUsername.indexOf('впиши')===-1){var b='https://'+'t.me/';var u=b+cfg.myUsername+'?text='+encodeURIComponent(msg);tg&&tg.openTelegramLink?tg.openTelegramLink(u):window.open(u,'_blank');}else toast('Ответ сохранён 🧡');};
+
+document.getElementById('modalSendBtn').onclick=function(){
+  var v=document.getElementById('modalInput').value.trim();
+  if(!v){buzz('light');toast('Напиши пару слов ✨');return;}
+  buzz('ok');
+  localStorage.setItem('ans_'+aid,v);
+  var msg='💌 Ответ ('+al+'):\n'+v;
+  var user=(cfg.myUsername||'').replace('@','').trim();
+
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    try{navigator.clipboard.writeText(msg);}catch(e){}
+  }
+
+  var tgw=window.Telegram&&window.Telegram.WebApp;
+  var directUrl='https://'+'t.me/'+user+'?text='+encodeURIComponent(msg);
+  var shareUrl='https://'+'t.me/share/url?url=%20&text='+encodeURIComponent(msg);
+
+  if(user&&user.indexOf('впиши')===-1){
+    if(tgw&&tgw.openTelegramLink){
+      try{tgw.openTelegramLink(directUrl);}catch(e){tgw.openTelegramLink(shareUrl);}
+    }else{
+      window.location.href='tg://resolve?domain='+user+'&text='+encodeURIComponent(msg);
+    }
+  }else{
+    toast('Ответ скопирован 🧡 Вставь его в чат!');
+  }
+};
 
 function rCards(){var g=document.getElementById('cardsGrid');g.innerHTML='';var now=Date.now();(cfg.cards||new Array()).forEach(function(c){var ok=now>=new Date(c.unlockDate).getTime(),op=localStorage.getItem('op_'+c.id)==='1',d=document.createElement('div');d.className='day-card '+(ok?(op?'opened':'unlocked'):'locked');d.innerHTML='<div class="card-icon">'+(ok?(op?'🎄':'🎁'):'🔒')+'</div><div class="card-date">'+c.dateLabel.replace(' декабря',' дек')+'</div><div class="card-sub">'+(ok?'Открыть':'00:00')+'</div>';d.onclick=function(){if(!ok){buzz('light');toast('Откроется '+c.dateLabel+' в 00:00 ✨');return;}buzz('medium');localStorage.setItem('op_'+c.id,'1');rCards();oMod(c.id,c.dateLabel,c.title,c.text,c.question);};g.appendChild(d);});}
 rCards();
