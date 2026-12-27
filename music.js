@@ -8,12 +8,12 @@ window.MusicPulse = { active: false, beat: 0, vocal: 0 };
     }
   }
 
-  var audio = new Audio();
+  var audio = document.createElement('audio');
   audio.loop = true;
-  audio.preload = 'auto';
-  audio.volume = 1.0;
+  audio.preload = 'metadata';
   audio.setAttribute('playsinline', '');
   audio.setAttribute('webkit-playsinline', '');
+  document.body.appendChild(audio);
 
   var idx = 0;
   var lastTick = 0;
@@ -41,7 +41,7 @@ window.MusicPulse = { active: false, beat: 0, vocal: 0 };
     }
   }
 
-  function tryPlay() {
+  function iosPlay() {
     var cfg = window.APP_CONFIG;
     var fb = (cfg && cfg.fallbackTrack && cfg.fallbackTrack.file) || 'music.mp3';
     var p = audio.play();
@@ -51,7 +51,6 @@ window.MusicPulse = { active: false, beat: 0, vocal: 0 };
       }).catch(function() {
         if (audio.src.indexOf(fb) === -1) {
           audio.src = './' + fb;
-          audio.load();
           audio.play().then(function() { updateUI(true); }).catch(function() {});
         }
       });
@@ -89,23 +88,20 @@ window.MusicPulse = { active: false, beat: 0, vocal: 0 };
     audio.pause();
     updateUI(false);
     audio.src = './' + tr.file;
-    audio.load();
     audio.onerror = function() {
       var fb = (window.APP_CONFIG && window.APP_CONFIG.fallbackTrack && window.APP_CONFIG.fallbackTrack.file) || 'music.mp3';
       if (audio.src.indexOf(fb) === -1) {
         audio.src = './' + fb;
-        audio.load();
-        if (autoPlay) tryPlay();
+        if (autoPlay) iosPlay();
       }
     };
-    if (autoPlay) tryPlay();
+    if (autoPlay) iosPlay();
   }
 
-  // Цикл ритма и вибрации Taptic Engine
   setInterval(function() {
     if (!window.MusicPulse.active || audio.paused) {
-      window.MusicPulse.beat *= 0.8;
-      window.MusicPulse.vocal *= 0.8;
+      window.MusicPulse.beat *= 0.82;
+      window.MusicPulse.vocal *= 0.82;
       return;
     }
     var ct = audio.currentTime || 0;
@@ -129,7 +125,7 @@ window.MusicPulse = { active: false, beat: 0, vocal: 0 };
     if (playBtn) {
       playBtn.onclick = function() {
         haptic('heavy');
-        if (audio.paused) tryPlay();
+        if (audio.paused) iosPlay();
         else { audio.pause(); updateUI(false); }
       };
     }
