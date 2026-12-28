@@ -1,8 +1,6 @@
-window.APP_CONFIG = {
-  myUsername: 'Extazzy000',
+const APP_CONFIG = {
+  myUsername: 'впиши_свой_ник_без_собачки',
   hideTestBtn: false,
-  adminBtn: true,
-  previewAll: false,
   targetDate: '2027-01-01T00:00:00+03:00',
 
   fallbackTrack: {

@@ -1,0 +1,199 @@
+window.MusicPulse = { active: false, beat: 0, vocal: 0 };
+
+(function() {
+  var tg = window.Telegram && window.Telegram.WebApp;
+  function haptic(type) {
+    if (tg && tg.HapticFeedback) {
+      try { tg.HapticFeedback.impactOccurred(type || 'medium'); } catch (e) {}
+    }
+  }
+
+  var cfg = window.APP_CONFIG || {};
+  var audio = new Audio();
+  audio.loop = true;
+  audio.preload = 'auto';
+  audio.volume = 1.0;
+  audio.crossOrigin = 'anonymous';
+  audio.setAttribute('playsinline', '');
+  audio.setAttribute('webkit-playsinline', '');
+
+  var AC = window.AudioContext || window.webkitAudioContext;
+  var ctx = null, source = null, analysers = {}, filters = {};
+  var rafId = null, lastHit = { kick: 0, clap: 0, hihat: 0 };
+  var idx = 0, fallbackTried = false;
+
+  var BANDS = {
+    kick:  { type: 'lowpass',  freq: 150,  q: 0.7, threshold: 0.35, minInterval: 120, haptic: 'heavy'  },
+    clap:  { type: 'bandpass', freq: 1200, q: 0.8, threshold: 0.22, minInterval: 100, haptic: 'medium' },
+    hihat: { type: 'highpass', freq: 6000, q: 0.7, threshold: 0.12, minInterval: 45,  haptic: 'light'  }
+  };
+
+  function ensureCtx() {
+    if (!AC) return;
+    if (!ctx) {
+      ctx = new AC();
+      source = ctx.createMediaElementSource(audio);
+      Object.keys(BANDS).forEach(function(key) {
+        var b = BANDS[key];
+        var filter = ctx.createBiquadFilter();
+        filter.type = b.type;
+        filter.frequency.value = b.freq;
+        filter.Q.value = b.q;
+        var an = ctx.createAnalyser();
+        an.fftSize = 256;
+        an.smoothingTimeConstant = 0.2;
+        source.connect(filter);
+        filter.connect(an);
+        an.connect(ctx.destination);
+        filters[key] = filter;
+        analysers[key] = an;
+      });
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+  }
+
+  function getList() {
+    if (!cfg.dailyTracks) return [cfg.fallbackTrack || { file: 'music.mp3', title: 'Трек', note: '' }];
+    if (cfg.previewAll) return cfg.dailyTracks;
+    var n = new Date(), m = new Date(n.getTime() + (n.getTimezoneOffset() + 180) * 60000);
+    var td = m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0') + '-' + String(m.getDate()).padStart(2, '0');
+    var filtered = cfg.dailyTracks.filter(function(t) { return t.date <= td; });
+    return filtered.length ? filtered : [cfg.fallbackTrack];
+  }
+
+  function updateUI(playing) {
+    window.MusicPulse.active = playing;
+    var icon = document.getElementById('playIcon');
+    var disc = document.getElementById('vinylDisc');
+    if (icon) icon.textContent = playing ? '❚❚' : '▶';
+    if (disc) {
+      if (playing) disc.classList.add('spinning');
+      else disc.classList.remove('spinning');
+    }
+  }
+
+  function tryPlay() {
+    var fb = (cfg.fallbackTrack && cfg.fallbackTrack.file) || 'music.mp3';
+    ensureCtx();
+    var p = audio.play();
+    if (p && p.then) {
+      p.then(function() { updateUI(true); })
+        .catch(function() {
+          var current = audio.src || '';
+          if (current.indexOf(fb) === -1 && !fallbackTried) {
+            fallbackTried = true;
+            audio.src = './' + fb;
+            audio.load();
+            audio.play().then(function() { updateUI(true); }).catch(function() {});
+          }
+        });
+    }
+  }
+
+  function load(newIdx, autoPlay) {
+    var list = getList();
+    idx = Math.max(0, Math.min(list.length - 1, newIdx));
+    var tr = list[idx];
+    fallbackTried = false;
+
+    var bEl = document.getElementById('trackBadge');
+    var tEl = document.getElementById('trackTitle');
+    var nEl = document.getElementById('trackNote');
+    var pBtn = document.getElementById('prevTrackBtn');
+    var xBtn = document.getElementById('nextTrackBtn');
+    var cov = document.getElementById('vinylCover');
+
+    if (bEl) bEl.textContent = tr.label || 'Трек дня';
+    if (tEl) tEl.textContent = tr.title || 'Трек';
+    if (nEl) nEl.textContent = tr.note || '';
+    if (pBtn) pBtn.disabled = idx <= 0;
+    if (xBtn) xBtn.disabled = idx >= list.length - 1;
+
+    if (cov) {
+      if (tr.cover) {
+        cov.src = './' + tr.cover;
+        cov.classList.remove('hidden');
+        cov.onerror = function() { cov.classList.add('hidden'); };
+      } else {
+        cov.classList.add('hidden');
+      }
+    }
+
+    audio.pause();
+    updateUI(false);
+    audio.src = './' + tr.file;
+    audio.load();
+    audio.onerror = function() {
+      var fb = (cfg.fallbackTrack && cfg.fallbackTrack.file) || 'music.mp3';
+      if ((audio.src || '').indexOf(fb) === -1 && !fallbackTried) {
+        fallbackTried = true;
+        audio.src = './' + fb;
+        audio.load();
+        if (autoPlay) tryPlay();
+      }
+    };
+    if (autoPlay) tryPlay();
+  }
+
+  function tickAnalysis() {
+    window.MusicPulse.beat *= 0.8;
+    window.MusicPulse.vocal *= 0.8;
+    if (!window.MusicPulse.active || audio.paused) {
+      rafId = requestAnimationFrame(tickAnalysis);
+      return;
+    }
+    var now = performance.now();
+    Object.keys(BANDS).forEach(function(key) {
+      var b = BANDS[key];
+      var an = analysers[key];
+      if (!an) return;
+      var buf = new Uint8Array(an.frequencyBinCount);
+      an.getByteFrequencyData(buf);
+      var sum = 0;
+      for (var i = 0; i < buf.length; i++) sum += buf[i];
+      var energy = sum / (buf.length * 255);
+      if (energy > b.threshold && now - lastHit[key] > b.minInterval) {
+        lastHit[key] = now;
+        haptic(b.haptic);
+        if (key === 'kick') window.MusicPulse.beat = Math.min(1.4, energy * 1.4);
+        if (key === 'clap') window.MusicPulse.vocal = Math.max(window.MusicPulse.vocal, energy * 1.3);
+      }
+    });
+    rafId = requestAnimationFrame(tickAnalysis);
+  }
+
+  function startAnalysis() {
+    if (rafId === null) rafId = requestAnimationFrame(tickAnalysis);
+  }
+
+  function bind() {
+    var playBtn = document.getElementById('playBtn');
+    var prevBtn = document.getElementById('prevTrackBtn');
+    var nextBtn = document.getElementById('nextTrackBtn');
+
+    if (playBtn) {
+      playBtn.onclick = function() {
+        haptic('heavy');
+        if (audio.paused) tryPlay();
+        else { audio.pause(); updateUI(false); }
+      };
+    }
+    if (prevBtn) prevBtn.onclick = function() { if (idx > 0) { haptic('medium'); load(idx - 1, true); } };
+    if (nextBtn) nextBtn.onclick = function() { if (idx < getList().length - 1) { haptic('medium'); load(idx + 1, true); } };
+
+    var list = getList();
+    load(cfg.previewAll ? 0 : list.length - 1, false);
+    startAnalysis();
+  }
+
+  window.MusicReload = function() {
+    var list = getList();
+    load(cfg.previewAll ? 0 : list.length - 1, window.MusicPulse.active);
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bind);
+  } else {
+    bind();
+  }
+})();
