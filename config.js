@@ -1,5 +1,5 @@
 window.APP_CONFIG = {
-  myUsername: 'Extazzy00d',
+  myUsername: 'Extazzy000',
   hideTestBtn: false,
   adminBtn: true,
   previewAll: false,
