@@ -1,5 +1,5 @@
 window.APP_CONFIG = {
-  myUsername: 'Extazzy00d',
+  myUsername: 'Extazzy000',
   targetDate: '2027-01-01T00:00:00+03:00',
 
   fallbackTrack: {
