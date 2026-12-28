@@ -31,8 +31,6 @@
   if (!window.APP_CONFIG) {
     window.APP_CONFIG = {
       myUsername: 'Extazzy00d',
-      adminBtn: true,
-      previewAll: false,
       targetDate: '2027-01-01T00:00:00+03:00',
       fallbackTrack: { file: 'music.mp3', cover: 'cover28.png', title: 'Домино', note: 'Включи звук ✨' },
       dailyTracks: [
@@ -53,25 +51,6 @@
   }
 
   var cfg = window.APP_CONFIG || {};
-  var adminMode = !!cfg.previewAll;
-
-  var admBtn = document.createElement('button');
-  admBtn.textContent = adminMode ? '🔓 Админка: ВСЁ ОТКРЫТО' : '⚙️ Админка';
-  admBtn.style.cssText = 'position:fixed;bottom:calc(12px + env(safe-area-inset-bottom, 0px));right:14px;z-index:99;background:rgba(255,209,102,0.2);border:1px solid #ffd166;color:#ffe8a3;font-size:11px;padding:5px 10px;border-radius:12px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)';
-  if (cfg.adminBtn === false) admBtn.style.display = 'none';
-  document.body.appendChild(admBtn);
-
-  admBtn.onclick = function() {
-    adminMode = !adminMode;
-    if (window.APP_CONFIG) window.APP_CONFIG.previewAll = adminMode;
-    buzz('heavy');
-    admBtn.textContent = adminMode ? '🔓 Админка: ВСЁ ОТКРЫТО' : '⚙️ Админка: ПО ДАТАМ';
-    toast(adminMode ? 'Все дни и капсула открыты ✨' : 'Строгий режим по времени Минска 🔒');
-    renderCards();
-    tick();
-    if (adminMode) showMood();
-    if (window.MusicReload) window.MusicReload();
-  };
 
   function minskDate() {
     var n = new Date(), m = new Date(n.getTime() + (n.getTimezoneOffset() + 180) * 60000);
@@ -81,7 +60,7 @@
   function showMood() {
     if (!cfg.moodCheck) return;
     var k = 'mood_' + minskDate();
-    if (localStorage.getItem(k) && !adminMode) return;
+    if (localStorage.getItem(k)) return;
     var card = document.getElementById('moodCard');
     var optEl = document.getElementById('moodOptions');
     var repEl = document.getElementById('moodReply');
@@ -172,7 +151,7 @@
     }
     var now = Date.now();
     cards.forEach(function(c) {
-      var ok = adminMode || now >= new Date(c.unlockDate).getTime();
+      var ok = now >= new Date(c.unlockDate).getTime();
       var op = localStorage.getItem('op_' + c.id) === '1';
       var d = document.createElement('div');
       d.className = 'day-card ' + (ok ? (op ? 'opened' : 'unlocked') : 'locked');
@@ -213,13 +192,13 @@
     var m = Math.floor((diff % 3600000) / 60000);
     var s = Math.floor((diff % 60000) / 1000);
     el.textContent = String(d).padStart(2, '0') + ' : ' + String(h).padStart(2, '0') + ' : ' + String(m).padStart(2, '0') + ' : ' + String(s).padStart(2, '0');
-    btn.className = adminMode ? 'capsule-btn ready' : 'capsule-btn locked';
-    btn.textContent = adminMode ? '🎁 Открыть капсулу 2027 (Админ)' : '🔒 Откроется в 00:00 1 января';
+    btn.className = 'capsule-btn locked';
+    btn.textContent = '🔒 Откроется в 00:00 1 января';
   }
   setInterval(tick, 250); tick();
 
   document.getElementById('capsuleBtn').onclick = function() {
-    if (!adminMode && Date.now() < targetTs) {
+    if (Date.now() < targetTs) {
       buzz('light'); toast('Капсула откроется ровно под бой курантов 🥂'); return;
     }
     buzz('success');
