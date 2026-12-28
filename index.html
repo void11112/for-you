@@ -2,18 +2,17 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Новый год 2027 ✨</title>
+  <title>Для тебя ✨</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="style.css?v=1000" />
+  <link rel="stylesheet" href="style.css?v=8" />
 </head>
 <body>
   <canvas id="bgCanvas"></canvas>
 
   <main class="app">
     <header class="glass player-card">
-      <button id="playBtn" class="vinyl-btn" type="button">
+      <button id="playBtn" class="vinyl-btn" aria-label="Играть / Пауза">
         <div id="vinylDisc" class="vinyl-disc">
           <img id="vinylCover" class="vinyl-cover hidden" alt="" />
           <div class="vinyl-hole"></div>
@@ -24,12 +23,12 @@
         <div class="track-top">
           <span id="trackBadge" class="badge">Трек дня</span>
           <div class="track-nav">
-            <button id="prevTrackBtn" class="nav-btn" type="button">‹</button>
-            <button id="nextTrackBtn" class="nav-btn" type="button">›</button>
+            <button id="prevTrackBtn" class="nav-btn">‹</button>
+            <button id="nextTrackBtn" class="nav-btn">›</button>
           </div>
         </div>
-        <div id="trackTitle" class="track-title">Домино</div>
-        <div id="trackNote" class="track-note">Нажми ▶ чтобы включить атмосферу ✨</div>
+        <div id="trackTitle" class="track-title">Загрузка трека...</div>
+        <div id="trackNote" class="track-note">Нажми ▶ чтобы включить атмосферу</div>
       </div>
     </header>
 
@@ -40,38 +39,39 @@
     </section>
 
     <section class="advent-section">
-      <div class="section-label">🎄 Предновогодний адвент 🎄</div>
+      <div class="section-label">Предновогодние воспоминания</div>
       <div id="cardsGrid" class="cards-grid"></div>
     </section>
 
     <section class="glass capsule-card">
       <div class="capsule-label" id="capsuleLabel">До Нового 2027 года</div>
-      <div id="timerDisplay" class="timer-digits">03 : 23 : 59 : 59</div>
+      <div id="timerDisplay" class="timer-digits">00 : 00 : 00 : 00</div>
       <div class="progress-track">
         <div id="progressFill" class="progress-fill"></div>
       </div>
-      <button id="capsuleBtn" class="capsule-btn locked" type="button">🔒 Откроется в 00:00 1 января</button>
+      <button id="capsuleBtn" class="capsule-btn locked">🔒 Откроется в 00:00 1 января</button>
     </section>
   </main>
 
   <div id="modalOverlay" class="modal-overlay hidden">
     <div class="glass modal-box">
-      <button id="modalClose" class="modal-close" type="button">✕</button>
+      <button id="modalClose" class="modal-close">✕</button>
       <div id="modalDate" class="modal-date"></div>
       <h2 id="modalTitle" class="modal-title"></h2>
       <div id="modalText" class="modal-text"></div>
-      <div id="modalReplyBox" class="reply-box hidden">
-        <div id="modalQuestion" class="reply-question"></div>
-        <textarea id="modalInput" class="reply-input" rows="2" placeholder="Напиши свой ответ здесь..."></textarea>
-        <button id="modalSendBtn" class="reply-send-btn" type="button">Отправить ответ 💌</button>
+
+      <div id="modalReplyBox" class="modal-reply hidden">
+        <div id="modalQuestion" class="modal-question"></div>
+        <textarea id="modalInput" class="modal-input" rows="3" placeholder="Напиши пару слов..."></textarea>
+        <button id="modalSendBtn" class="modal-send-btn">Отправить 💌</button>
       </div>
     </div>
   </div>
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="config.js?v=1800"></script>
-  <script src="beat.js?v=1800"></script>
-  <script src="app.js?v=1800"></script>
+  <script src="config.js?v=8"></script>
+  <script src="music.js?v=8"></script>
+  <script src="main.js?v=8"></script>
 </body>
 </html>
