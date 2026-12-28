@@ -168,7 +168,6 @@ window.MusicPulse = { active: false, beat: 0, vocal: 0 };
 
   function getList() {
     if (!cfg.dailyTracks) return [cfg.fallbackTrack || { file: 'music.mp3', title: 'Трек', note: '' }];
-    if (cfg.previewAll) return cfg.dailyTracks;
     var n = new Date(), m = new Date(n.getTime() + (n.getTimezoneOffset() + 180) * 60000);
     var td = m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0') + '-' + String(m.getDate()).padStart(2, '0');
     var filtered = cfg.dailyTracks.filter(function(t) { return t.date <= td; });
@@ -317,13 +316,13 @@ window.MusicPulse = { active: false, beat: 0, vocal: 0 };
     if (nextBtn) nextBtn.onclick = function() { if (idx < getList().length - 1) { haptic('medium'); load(idx + 1, true); } };
 
     var list = getList();
-    load(cfg.previewAll ? 0 : list.length - 1, false);
+    load(list.length - 1, false);
     startAnalysis();
   }
 
   window.MusicReload = function() {
     var list = getList();
-    load(cfg.previewAll ? 0 : list.length - 1, window.MusicPulse.active);
+    load(list.length - 1, window.MusicPulse.active);
   };
 
   if (document.readyState === 'loading') {
