@@ -18,36 +18,150 @@ window.MusicPulse = { active: false, beat: 0, vocal: 0 };
   audio.setAttribute('webkit-playsinline', '');
 
   var AC = window.AudioContext || window.webkitAudioContext;
-  var ctx = null, source = null, analysers = {}, filters = {};
+  var ctx = null, source = null, analysers = {}, filters = {}, eqNodes = [];
   var rafId = null, lastHit = { kick: 0, clap: 0, hihat: 0 };
   var idx = 0, fallbackTried = false;
 
-  var BANDS = {
-    kick:  { type: 'lowpass',  freq: 150,  q: 0.7, threshold: 0.35, minInterval: 120, haptic: 'heavy'  },
-    clap:  { type: 'bandpass', freq: 1200, q: 0.8, threshold: 0.22, minInterval: 100, haptic: 'medium' },
-    hihat: { type: 'highpass', freq: 6000, q: 0.7, threshold: 0.12, minInterval: 45,  haptic: 'light'  }
+  var TRACK_PROFILES = {
+    'music28.mp3': {
+      name: 'Домино',
+      eq: [
+        { type: 'lowshelf',  freq: 120,  gain: 2.0,  q: 0.7 },
+        { type: 'peaking',   freq: 450,  gain: -1.0, q: 0.9 },
+        { type: 'peaking',   freq: 2500, gain: 1.5,  q: 1.0 },
+        { type: 'highshelf', freq: 7000, gain: 1.0,  q: 0.7 }
+      ],
+      bands: {
+        kick:  { type: 'lowpass',  freq: 140,  q: 0.7, threshold: 0.32, minInterval: 130, haptic: 'heavy'  },
+        clap:  { type: 'bandpass', freq: 1100, q: 0.8, threshold: 0.24, minInterval: 110, haptic: 'medium' },
+        hihat: { type: 'highpass', freq: 5500, q: 0.7, threshold: 0.14, minInterval: 55,  haptic: 'light'  }
+      }
+    },
+    'music29.mp3': {
+      name: 'Спасательный круг',
+      eq: [
+        { type: 'lowshelf',  freq: 100,  gain: 2.5,  q: 0.7 },
+        { type: 'peaking',   freq: 400,  gain: -1.5, q: 0.9 },
+        { type: 'peaking',   freq: 2000, gain: 1.0,  q: 1.0 },
+        { type: 'highshelf', freq: 6500, gain: 0.5,  q: 0.7 }
+      ],
+      bands: {
+        kick:  { type: 'lowpass',  freq: 160,  q: 0.8, threshold: 0.30, minInterval: 120, haptic: 'heavy'  },
+        clap:  { type: 'bandpass', freq: 1300, q: 0.9, threshold: 0.20, minInterval: 95,  haptic: 'medium' },
+        hihat: { type: 'highpass', freq: 6200, q: 0.7, threshold: 0.12, minInterval: 45,  haptic: 'light'  }
+      }
+    },
+    'music30.mp3': {
+      name: 'Absolute in Doubt',
+      eq: [
+        { type: 'lowshelf',  freq: 130,  gain: 1.5,  q: 0.7 },
+        { type: 'peaking',   freq: 500,  gain: -2.0, q: 0.9 },
+        { type: 'peaking',   freq: 3000, gain: 2.5,  q: 1.0 },
+        { type: 'highshelf', freq: 8000, gain: 2.0,  q: 0.8 }
+      ],
+      bands: {
+        kick:  { type: 'lowpass',  freq: 150,  q: 0.7, threshold: 0.34, minInterval: 110, haptic: 'rigid'  },
+        clap:  { type: 'bandpass', freq: 1500, q: 1.0, threshold: 0.22, minInterval: 90,  haptic: 'medium' },
+        hihat: { type: 'highpass', freq: 7000, q: 0.8, threshold: 0.10, minInterval: 38,  haptic: 'light'  }
+      }
+    },
+    'music31.mp3': {
+      name: 'Между нами',
+      eq: [
+        { type: 'lowshelf',  freq: 110,  gain: 1.0,  q: 0.6 },
+        { type: 'peaking',   freq: 350,  gain: -0.5, q: 0.8 },
+        { type: 'peaking',   freq: 1800, gain: 1.0,  q: 0.9 },
+        { type: 'highshelf', freq: 6000, gain: 0.5,  q: 0.7 }
+      ],
+      bands: {
+        kick:  { type: 'lowpass',  freq: 130,  q: 0.6, threshold: 0.36, minInterval: 140, haptic: 'soft'   },
+        clap:  { type: 'bandpass', freq: 1000, q: 0.7, threshold: 0.26, minInterval: 120, haptic: 'medium' },
+        hihat: { type: 'highpass', freq: 5200, q: 0.6, threshold: 0.16, minInterval: 60,  haptic: 'light'  }
+      }
+    },
+    'music2027.mp3': {
+      name: 'Руки Вверх! — С новым годом!',
+      eq: [
+        { type: 'lowshelf',  freq: 120,  gain: 3.0,  q: 0.8 },
+        { type: 'peaking',   freq: 500,  gain: -1.0, q: 0.9 },
+        { type: 'peaking',   freq: 3000, gain: 2.0,  q: 1.0 },
+        { type: 'highshelf', freq: 8500, gain: 2.5,  q: 0.8 }
+      ],
+      bands: {
+        kick:  { type: 'lowpass',  freq: 170,  q: 0.8, threshold: 0.28, minInterval: 115, haptic: 'heavy'  },
+        clap:  { type: 'bandpass', freq: 1400, q: 0.9, threshold: 0.18, minInterval: 85,  haptic: 'medium' },
+        hihat: { type: 'highpass', freq: 7500, q: 0.8, threshold: 0.09, minInterval: 35,  haptic: 'light'  }
+      }
+    }
   };
+
+  var DEFAULT_PROFILE = {
+    name: 'Default',
+    eq: [
+      { type: 'lowshelf',  freq: 120,  gain: 1.5, q: 0.7 },
+      { type: 'peaking',   freq: 1000, gain: 0.0, q: 1.0 },
+      { type: 'highshelf', freq: 7000, gain: 1.0, q: 0.7 }
+    ],
+    bands: {
+      kick:  { type: 'lowpass',  freq: 150,  q: 0.7, threshold: 0.35, minInterval: 120, haptic: 'heavy'  },
+      clap:  { type: 'bandpass', freq: 1200, q: 0.8, threshold: 0.22, minInterval: 100, haptic: 'medium' },
+      hihat: { type: 'highpass', freq: 6000, q: 0.7, threshold: 0.12, minInterval: 45,  haptic: 'light'  }
+    }
+  };
+
+  var currentProfile = DEFAULT_PROFILE;
+
+  function getProfile(file) {
+    var key = (file || '').split('/').pop();
+    return TRACK_PROFILES[key] || DEFAULT_PROFILE;
+  }
+
+  function rebuildChain(profile) {
+    if (!ctx || !source) return;
+    eqNodes.forEach(function(n) { try { n.disconnect(); } catch (e) {} });
+    Object.keys(analysers).forEach(function(k) {
+      try { filters[k].disconnect(); analysers[k].disconnect(); } catch (e) {}
+    });
+    eqNodes = []; analysers = {}; filters = {};
+
+    var last = source;
+    (profile.eq || []).forEach(function(e) {
+      var bq = ctx.createBiquadFilter();
+      bq.type = e.type;
+      bq.frequency.value = e.freq;
+      bq.gain.value = e.gain;
+      if (e.q) bq.Q.value = e.q;
+      last.connect(bq);
+      last = bq;
+      eqNodes.push(bq);
+    });
+
+    var bands = profile.bands;
+    Object.keys(bands).forEach(function(key) {
+      var b = bands[key];
+      var filter = ctx.createBiquadFilter();
+      filter.type = b.type;
+      filter.frequency.value = b.freq;
+      filter.Q.value = b.q;
+      var an = ctx.createAnalyser();
+      an.fftSize = 256;
+      an.smoothingTimeConstant = 0.2;
+      last.connect(filter);
+      filter.connect(an);
+      an.connect(ctx.destination);
+      filters[key] = filter;
+      analysers[key] = an;
+    });
+
+    currentProfile = profile;
+  }
 
   function ensureCtx() {
     if (!AC) return;
     if (!ctx) {
       ctx = new AC();
       source = ctx.createMediaElementSource(audio);
-      Object.keys(BANDS).forEach(function(key) {
-        var b = BANDS[key];
-        var filter = ctx.createBiquadFilter();
-        filter.type = b.type;
-        filter.frequency.value = b.freq;
-        filter.Q.value = b.q;
-        var an = ctx.createAnalyser();
-        an.fftSize = 256;
-        an.smoothingTimeConstant = 0.2;
-        source.connect(filter);
-        filter.connect(an);
-        an.connect(ctx.destination);
-        filters[key] = filter;
-        analysers[key] = an;
-      });
+      rebuildChain(currentProfile);
     }
     if (ctx.state === 'suspended') ctx.resume();
   }
@@ -96,6 +210,10 @@ window.MusicPulse = { active: false, beat: 0, vocal: 0 };
     var tr = list[idx];
     fallbackTried = false;
 
+    var profile = getProfile(tr.file);
+    if (ctx && source) rebuildChain(profile);
+    else currentProfile = profile;
+
     var bEl = document.getElementById('trackBadge');
     var tEl = document.getElementById('trackTitle');
     var nEl = document.getElementById('trackNote');
@@ -143,8 +261,9 @@ window.MusicPulse = { active: false, beat: 0, vocal: 0 };
       return;
     }
     var now = performance.now();
-    Object.keys(BANDS).forEach(function(key) {
-      var b = BANDS[key];
+    var bands = currentProfile.bands;
+    Object.keys(bands).forEach(function(key) {
+      var b = bands[key];
       var an = analysers[key];
       if (!an) return;
       var buf = new Uint8Array(an.frequencyBinCount);

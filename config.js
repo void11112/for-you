@@ -1,6 +1,8 @@
 window.APP_CONFIG = {
-  myUsername: 'Extazzy000',
+  myUsername: 'Extazzy00d',
   hideTestBtn: false,
+  adminBtn: true,
+  previewAll: false,
   targetDate: '2027-01-01T00:00:00+03:00',
 
   fallbackTrack: {
@@ -15,7 +17,7 @@ window.APP_CONFIG = {
     { date: '2026-12-29', label: 'Трек 29 декабря', file: 'music29.mp3', cover: 'cover29.png', title: 'Спасательный круг', note: 'Ты — мой главный спасательный круг в этом году 🧡' },
     { date: '2026-12-30', label: 'Трек 30 декабря', file: 'music30.mp3', cover: 'cover30.png', title: 'Absolute in Doubt', note: 'До Нового года остаётся всего один день 🎄' },
     { date: '2026-12-31', label: 'Трек 31 декабря', file: 'music31.mp3', cover: 'cover31.png', title: 'Между нами', note: 'Никакие километры между нами ничего не изменят 🤍' },
-    { date: '2027-01-01', label: 'Главный трек 2027', file: 'music2027.mp3', cover: 'cover2027.png', title: 'Руки Вверх! — С Новым годом!', note: 'Когда часы пробьют 12... С Новым 2027 годом! 🥂🎆' }
+    { date: '2027-01-01', label: 'Главный трек 2027', file: 'music2027.mp3', cover: 'cover2027.png', title: 'Руки Вверх! — С новым годом!', note: 'Когда часы пробьют 12... С Новым 2027 годом! 🥂🎆' }
   ],
 
   moodCheck: {
