@@ -13,13 +13,13 @@ window.MusicPulse = { active: false, beat: 0, vocal: 0 };
   audio.loop = true;
   audio.preload = 'auto';
   audio.volume = 1.0;
-  audio.crossOrigin = 'anonymous';
   audio.setAttribute('playsinline', '');
   audio.setAttribute('webkit-playsinline', '');
 
   var AC = window.AudioContext || window.webkitAudioContext;
   var ctx = null, source = null, analysers = {}, filters = {}, eqNodes = [];
   var rafId = null, lastHit = { kick: 0, clap: 0, hihat: 0 };
+  var lastEnergy = { kick: 0, clap: 0, hihat: 0 };
   var idx = 0, fallbackTried = false;
 
   var TRACK_PROFILES = {
@@ -32,9 +32,9 @@ window.MusicPulse = { active: false, beat: 0, vocal: 0 };
         { type: 'highshelf', freq: 7000, gain: 1.0,  q: 0.7 }
       ],
       bands: {
-        kick:  { type: 'lowpass',  freq: 140,  q: 0.7, threshold: 0.32, minInterval: 130, haptic: 'heavy'  },
-        clap:  { type: 'bandpass', freq: 1100, q: 0.8, threshold: 0.24, minInterval: 110, haptic: 'medium' },
-        hihat: { type: 'highpass', freq: 5500, q: 0.7, threshold: 0.14, minInterval: 55,  haptic: 'light'  }
+        kick:  { type: 'lowpass',  freq: 100, q: 1.0, threshold: 0.28, attackThreshold: 0.06, minInterval: 150, haptic: 'heavy'  },
+        clap:  { type: 'bandpass', freq: 1600, q: 1.2, threshold: 0.18, attackThreshold: 0.05, minInterval: 110, haptic: 'medium' },
+        hihat: { type: 'highpass', freq: 8000, q: 0.8, threshold: 0.10, attackThreshold: 0.04, minInterval: 50,  haptic: 'light'  }
       }
     },
     'music29.mp3': {
@@ -46,9 +46,9 @@ window.MusicPulse = { active: false, beat: 0, vocal: 0 };
         { type: 'highshelf', freq: 6500, gain: 0.5,  q: 0.7 }
       ],
       bands: {
-        kick:  { type: 'lowpass',  freq: 160,  q: 0.8, threshold: 0.30, minInterval: 120, haptic: 'heavy'  },
-        clap:  { type: 'bandpass', freq: 1300, q: 0.9, threshold: 0.20, minInterval: 95,  haptic: 'medium' },
-        hihat: { type: 'highpass', freq: 6200, q: 0.7, threshold: 0.12, minInterval: 45,  haptic: 'light'  }
+        kick:  { type: 'lowpass',  freq: 110, q: 1.1, threshold: 0.26, attackThreshold: 0.06, minInterval: 150, haptic: 'heavy'  },
+        clap:  { type: 'bandpass', freq: 1700, q: 1.2, threshold: 0.16, attackThreshold: 0.05, minInterval: 110, haptic: 'medium' },
+        hihat: { type: 'highpass', freq: 8500, q: 0.8, threshold: 0.09, attackThreshold: 0.04, minInterval: 45,  haptic: 'light'  }
       }
     },
     'music30.mp3': {
@@ -60,9 +60,9 @@ window.MusicPulse = { active: false, beat: 0, vocal: 0 };
         { type: 'highshelf', freq: 8000, gain: 2.0,  q: 0.8 }
       ],
       bands: {
-        kick:  { type: 'lowpass',  freq: 150,  q: 0.7, threshold: 0.34, minInterval: 110, haptic: 'rigid'  },
-        clap:  { type: 'bandpass', freq: 1500, q: 1.0, threshold: 0.22, minInterval: 90,  haptic: 'medium' },
-        hihat: { type: 'highpass', freq: 7000, q: 0.8, threshold: 0.10, minInterval: 38,  haptic: 'light'  }
+        kick:  { type: 'lowpass',  freq: 105, q: 1.0, threshold: 0.30, attackThreshold: 0.06, minInterval: 150, haptic: 'rigid'  },
+        clap:  { type: 'bandpass', freq: 1800, q: 1.3, threshold: 0.18, attackThreshold: 0.05, minInterval: 110, haptic: 'medium' },
+        hihat: { type: 'highpass', freq: 9000, q: 0.9, threshold: 0.08, attackThreshold: 0.03, minInterval: 40,  haptic: 'light'  }
       }
     },
     'music31.mp3': {
@@ -74,9 +74,9 @@ window.MusicPulse = { active: false, beat: 0, vocal: 0 };
         { type: 'highshelf', freq: 6000, gain: 0.5,  q: 0.7 }
       ],
       bands: {
-        kick:  { type: 'lowpass',  freq: 130,  q: 0.6, threshold: 0.36, minInterval: 140, haptic: 'soft'   },
-        clap:  { type: 'bandpass', freq: 1000, q: 0.7, threshold: 0.26, minInterval: 120, haptic: 'medium' },
-        hihat: { type: 'highpass', freq: 5200, q: 0.6, threshold: 0.16, minInterval: 60,  haptic: 'light'  }
+        kick:  { type: 'lowpass',  freq: 95,  q: 0.9, threshold: 0.30, attackThreshold: 0.05, minInterval: 160, haptic: 'soft'   },
+        clap:  { type: 'bandpass', freq: 1500, q: 1.1, threshold: 0.20, attackThreshold: 0.05, minInterval: 120, haptic: 'medium' },
+        hihat: { type: 'highpass', freq: 7500, q: 0.7, threshold: 0.12, attackThreshold: 0.04, minInterval: 55,  haptic: 'light'  }
       }
     },
     'music2027.mp3': {
@@ -88,9 +88,9 @@ window.MusicPulse = { active: false, beat: 0, vocal: 0 };
         { type: 'highshelf', freq: 8500, gain: 2.5,  q: 0.8 }
       ],
       bands: {
-        kick:  { type: 'lowpass',  freq: 170,  q: 0.8, threshold: 0.28, minInterval: 115, haptic: 'heavy'  },
-        clap:  { type: 'bandpass', freq: 1400, q: 0.9, threshold: 0.18, minInterval: 85,  haptic: 'medium' },
-        hihat: { type: 'highpass', freq: 7500, q: 0.8, threshold: 0.09, minInterval: 35,  haptic: 'light'  }
+        kick:  { type: 'lowpass',  freq: 115, q: 1.1, threshold: 0.24, attackThreshold: 0.06, minInterval: 145, haptic: 'heavy'  },
+        clap:  { type: 'bandpass', freq: 1750, q: 1.2, threshold: 0.15, attackThreshold: 0.05, minInterval: 105, haptic: 'medium' },
+        hihat: { type: 'highpass', freq: 9000, q: 0.9, threshold: 0.07, attackThreshold: 0.03, minInterval: 38,  haptic: 'light'  }
       }
     }
   };
@@ -103,9 +103,9 @@ window.MusicPulse = { active: false, beat: 0, vocal: 0 };
       { type: 'highshelf', freq: 7000, gain: 1.0, q: 0.7 }
     ],
     bands: {
-      kick:  { type: 'lowpass',  freq: 150,  q: 0.7, threshold: 0.35, minInterval: 120, haptic: 'heavy'  },
-      clap:  { type: 'bandpass', freq: 1200, q: 0.8, threshold: 0.22, minInterval: 100, haptic: 'medium' },
-      hihat: { type: 'highpass', freq: 6000, q: 0.7, threshold: 0.12, minInterval: 45,  haptic: 'light'  }
+      kick:  { type: 'lowpass',  freq: 105, q: 1.0, threshold: 0.28, attackThreshold: 0.06, minInterval: 150, haptic: 'heavy'  },
+      clap:  { type: 'bandpass', freq: 1600, q: 1.2, threshold: 0.18, attackThreshold: 0.05, minInterval: 110, haptic: 'medium' },
+      hihat: { type: 'highpass', freq: 8500, q: 0.8, threshold: 0.10, attackThreshold: 0.04, minInterval: 45,  haptic: 'light'  }
     }
   };
 
@@ -144,8 +144,8 @@ window.MusicPulse = { active: false, beat: 0, vocal: 0 };
       filter.frequency.value = b.freq;
       filter.Q.value = b.q;
       var an = ctx.createAnalyser();
-      an.fftSize = 256;
-      an.smoothingTimeConstant = 0.2;
+      an.fftSize = 512;
+      an.smoothingTimeConstant = 0.1;
       last.connect(filter);
       filter.connect(an);
       an.connect(ctx.destination);
@@ -209,6 +209,7 @@ window.MusicPulse = { active: false, beat: 0, vocal: 0 };
     idx = Math.max(0, Math.min(list.length - 1, newIdx));
     var tr = list[idx];
     fallbackTried = false;
+    lastEnergy = { kick: 0, clap: 0, hihat: 0 };
 
     var profile = getProfile(tr.file);
     if (ctx && source) rebuildChain(profile);
@@ -241,6 +242,19 @@ window.MusicPulse = { active: false, beat: 0, vocal: 0 };
     updateUI(false);
     audio.src = './' + tr.file;
     audio.load();
+
+    audio.onloadedmetadata = function() {
+      if (!audio.duration || audio.duration === Infinity || isNaN(audio.duration)) {
+        var fb = (cfg.fallbackTrack && cfg.fallbackTrack.file) || 'music.mp3';
+        if ((audio.src || '').indexOf(fb) === -1 && !fallbackTried) {
+          fallbackTried = true;
+          audio.src = './' + fb;
+          audio.load();
+          if (autoPlay) tryPlay();
+        }
+      }
+    };
+
     audio.onerror = function() {
       var fb = (cfg.fallbackTrack && cfg.fallbackTrack.file) || 'music.mp3';
       if ((audio.src || '').indexOf(fb) === -1 && !fallbackTried) {
@@ -271,11 +285,13 @@ window.MusicPulse = { active: false, beat: 0, vocal: 0 };
       var sum = 0;
       for (var i = 0; i < buf.length; i++) sum += buf[i];
       var energy = sum / (buf.length * 255);
-      if (energy > b.threshold && now - lastHit[key] > b.minInterval) {
+      var attack = energy - lastEnergy[key];
+      lastEnergy[key] = energy * 0.6 + lastEnergy[key] * 0.4;
+      if (attack > b.attackThreshold && energy > b.threshold && now - lastHit[key] > b.minInterval) {
         lastHit[key] = now;
         haptic(b.haptic);
-        if (key === 'kick') window.MusicPulse.beat = Math.min(1.4, energy * 1.4);
-        if (key === 'clap') window.MusicPulse.vocal = Math.max(window.MusicPulse.vocal, energy * 1.3);
+        if (key === 'kick') window.MusicPulse.beat = Math.min(1.4, energy * 1.6);
+        if (key === 'clap') window.MusicPulse.vocal = Math.max(window.MusicPulse.vocal, energy * 1.4);
       }
     });
     rafId = requestAnimationFrame(tickAnalysis);

@@ -152,8 +152,8 @@
       var url = 'https://t.me/' + encodeURIComponent(username) + '?text=' + encodeURIComponent(msg);
 
       try {
-        if (tg && tg.openTelegramLink) tg.openTelegramLink(url);
-        else if (tg && tg.openLink) tg.openLink(url);
+        if (tg && tg.openLink) tg.openLink(url);
+        else if (tg && tg.openTelegramLink) tg.openTelegramLink(url);
         else window.open(url, '_blank');
       } catch (e) {
         window.open(url, '_blank');
